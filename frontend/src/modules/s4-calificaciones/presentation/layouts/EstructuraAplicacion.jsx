@@ -47,6 +47,8 @@ export const NAVEGACION = [
         hijos: [
           { to: '/coordinacion', etiqueta: 'Coordinación', icon: University },
           { to: '/secretaria', etiqueta: 'Secretaría', icon: ShieldCheck },
+          { to: '/seguimiento/cohortes', etiqueta: 'Cohortes de TI', icon: Activity,
+            permiso: 'cohortes', exigencia: EXIGENCIA.AUTORIZACION },
           { to: '/seguimiento/finalizacion', etiqueta: 'Finalización del trabajo', icon: Lock },
         ],
       },

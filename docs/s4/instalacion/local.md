@@ -32,6 +32,12 @@ Cada proceso conserva la versión de flujo, el umbral y el redondeo asignados. L
 
 Si el rol `genares` aún no tiene los permisos del MER, ejecuta manualmente `backend/fixtures/permisos-consulta-mer.sql` y `backend/fixtures/permisos-operacion-s4.sql` desde pgAdmin como `postgres`, conectado a `genares_integrado_dev`. Estos scripts aplican permisos e inicializan el valor local de nota mínima; no alteran las tablas académicas de S1, S2 o S3.
 
+## Persistencia de revisiones de cohortes
+
+Para habilitar el guardado del dashboard, el propietario de S4 debe aplicar [revisiones-cohortes.sql](../../../backend/src/modules/s4-calificaciones/seguimiento/revisiones-cohortes.sql) en la base local y reiniciar el backend. El script crea la tabla de revisiones y concede al rol `genares` permisos de consulta e inserción. El servidor confirma el acceso al dashboard antes de habilitar la carga.
+
+Las revisiones se recuperan por cédula y período de ingreso si el Excel contiene una coincidencia única. Si no se pueden consultar las revisiones guardadas, el dashboard muestra un aviso y permite consultar las cifras del archivo.
+
 ## Iniciar ambos servicios
 
 Desde la raíz del repositorio:
