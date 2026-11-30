@@ -116,19 +116,43 @@ describe('pantallas de seguimiento integradas con la API', () => {
     usarAuditoriaApi.mockReturnValue({ estado: 'listo', elementos: [], siguienteCursor: null, recargar: vi.fn(), cargarMas: vi.fn() });
   });
 
-  it('Dashboard usa el catálogo API y representa vacíos de agenda sin confundirlos con error', () => {
+  it('Dashboard muestra el resumen y el calendario sin cargar un listado de expedientes', () => {
     const html = renderizar(<DashboardSeguimientoApi />);
-    expect(html).toContain('>Inicio</h1>');
+    expect(html).toContain('id="dashboard-api-total">Resumen del período</h1>');
+    expect(html).not.toContain('Indicadores del avance de los expedientes académicos.');
     expect(html).not.toContain('>Dashboard<');
-    expect(html).toContain('DEV-TI-001');
-    expect(html).toContain('DEV-SOFT-001');
+    expect(html).not.toContain('Expedientes académicos');
     expect(html).toContain('No hay programaciones registradas');
-    expect(html).toContain('1 acta(s) archivada(s).');
+    const agenda = html.match(/<section[^>]*aria-labelledby="dashboard-api-agenda"[^>]*>([\s\S]*?)<\/section>/)?.[1];
+    expect(agenda).toContain('id="dashboard-api-agenda">Programaciones</h2>');
+    expect(agenda).toContain('aria-label="Mes anterior"');
+    expect(agenda).toContain('aria-label="Mes siguiente"');
+    expect(agenda).toMatch(/<a(?=[^>]*target="_blank")(?=[^>]*href="\/cronograma")[^>]*>/);
+    expect(agenda).not.toContain('/documentos');
+    expect(agenda).not.toContain('acta');
     expect(html).not.toContain('No fue posible consultar programaciones');
-    expect(html).toContain(`/trabajos/${ids.ti}`);
     expect(html).toContain('2026-2 (actual)');
     expect(usarResumenSeguimientoApi).toHaveBeenCalledWith(null);
-    expect(usarPaginaTrabajosApi).toHaveBeenCalledWith({ pagina: 1, limite: 8 });
+    expect(usarPaginaTrabajosApi).not.toHaveBeenCalled();
+  });
+
+  it('agrupa el período y los accesos en el resumen de Inicio', () => {
+    const html = renderizar(<DashboardSeguimientoApi />);
+    const resumen = html.match(/<section[^>]*aria-labelledby="dashboard-api-total"[^>]*>([\s\S]*?)<\/section>/)?.[1];
+    const cabecera = resumen?.match(/<header[^>]*>([\s\S]*?)<\/header>/)?.[1];
+    expect(cabecera).toContain('Período académico');
+    expect(cabecera).toContain('id="dashboard-api-periodo"');
+    expect(resumen).toContain('Consulta e historial');
+    expect(resumen).toContain('Ver trabajos');
+    expect(resumen).toContain('Trabajos registrados');
+    expect(resumen).toContain('Sustentaciones programadas');
+    expect(resumen).toContain('Resultados completos');
+  });
+
+  it('las tres métricas y los dos totales por carrera abren un diálogo', () => {
+    const html = renderizar(<DashboardSeguimientoApi />);
+    const resumen = html.match(/<section[^>]*aria-labelledby="dashboard-api-total"[^>]*>([\s\S]*?)<\/section>/)?.[1];
+    expect(resumen.match(/<button[^>]+aria-haspopup="dialog"/g)).toHaveLength(5);
   });
 
   it('Secretaría muestra el mismo expediente, tutores, programación, resultado y acta API', () => {
