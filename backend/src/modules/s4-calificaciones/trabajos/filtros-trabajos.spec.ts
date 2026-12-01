@@ -11,7 +11,11 @@ describe('filtros del listado de trabajos (RF-13)', () => {
       if (sql === CONSULTA_PERIODOS) return [{ codigo: '2026B', nombre: null, activo: true }];
       if (sql === CONSULTA_PAGINA_TRABAJOS_MER) return [{ total: 0, ids: [] }];
       if (sql === CONSULTA_CATALOGOS_TRABAJOS_MER) {
-        return [{ carreras: [{ codigo: 'TI', nombre: 'TI' }], modalidades: [{ codigo: 'PI', nombre: 'Proyecto' }] }];
+        return [{
+          carreras: [{ codigo: 'TI', nombre: 'TI' }],
+          modalidades: [{ codigo: 'PI', nombre: 'Proyecto' }, { codigo: 'EX', nombre: 'Examen complexivo' }],
+          tutores: [{ id: '41000000-0000-4000-8000-000000000001', nombre: 'Lucía Vera' }],
+        }];
       }
       return [];
     });
@@ -40,12 +44,15 @@ describe('filtros del listado de trabajos (RF-13)', () => {
     expect(parametros().slice(6)).toEqual(['TI', 'PI', 'lucia', 'sistema academico', null]);
   });
 
-  it('devuelve los catálogos de carreras y modalidades para los selectores', async () => {
+  it('devuelve todas las modalidades del catálogo y los tutores de los trabajos visibles', async () => {
     const { servicio } = preparar();
     const pagina = await servicio.listarPaginaDesarrolloLocal('GENARES:LOCAL_DEVELOPMENT', { limite: '10' });
     expect(pagina.filtros).toMatchObject({
-      carreras: [{ codigo: 'TI' }], modalidades: [{ codigo: 'PI', nombre: 'Proyecto' }],
+      carreras: [{ codigo: 'TI' }],
+      modalidades: [{ codigo: 'PI', nombre: 'Proyecto' }, { codigo: 'EX', nombre: 'Examen complexivo' }],
+      tutores: [{ id: '41000000-0000-4000-8000-000000000001', nombre: 'Lucía Vera' }],
     });
+    expect(CONSULTA_CATALOGOS_TRABAJOS_MER).toContain('FROM gen.modalidad');
     expect(CONSULTA_CATALOGOS_TRABAJOS_MER).toContain("a.estado = 'VIGENTE'");
     expect(CONSULTA_CATALOGOS_TRABAJOS_MER).toContain('p.estado_registro = 1');
   });

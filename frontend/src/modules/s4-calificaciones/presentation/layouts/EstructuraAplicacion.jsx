@@ -3,7 +3,7 @@ import {
   Activity, Award, BookOpenCheck, CalendarDays, ClipboardCheck, FileClock, FilePen, FileSearch,
   FileText, History, House, ListChecks, Lock, Menu, PanelLeft, ShieldCheck, University,
 } from 'lucide-react';
-import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
+import { Link, NavLink, Outlet, matchPath, useLocation } from 'react-router-dom';
 import { iniciales } from '../../domain/flujoTrabajo';
 import { registrarRutaInterna } from '../../domain/navegacionRetorno';
 import { EXIGENCIA, filtrarNavegacion, rutaActiva } from '../../domain/navegacion';
@@ -172,11 +172,14 @@ export function EstructuraAplicacion({ children }) {
   const permisos = usarPermisosNavegacion();
   const [cabeceraOculta, ocultarCabecera] = useState(false);
   const avisoBorradores = avisoColaBorradores(usarSincronizacionBorradores());
+  const expedienteIndependiente = Boolean(matchPath('/trabajos/:idTrabajo', ubicacion.pathname))
+    && new URLSearchParams(ubicacion.search).get('vista') === 'independiente';
   const esVistaEvaluacionesApi = ubicacion.pathname === '/mis-evaluaciones'
     || ubicacion.pathname.startsWith('/evaluaciones/') || ubicacion.pathname.startsWith('/resultados/');
 
   useEffect(() => {
     ocultarCabecera(false);
+    if (expedienteIndependiente) return undefined;
     const movil = window.matchMedia?.('(max-width: 1080px), (pointer: coarse) and (max-width: 1440px)');
     let anterior = Math.max(0, window.scrollY);
     const alDesplazar = () => {
@@ -206,7 +209,7 @@ export function EstructuraAplicacion({ children }) {
       document.removeEventListener('pointerdown', cerrarMenu);
       document.removeEventListener('keydown', cerrarMenu);
     };
-  }, [ubicacion.pathname]);
+  }, [expedienteIndependiente, ubicacion.pathname]);
 
   useEffect(() => {
     registrarRutaInterna(
@@ -216,6 +219,10 @@ export function EstructuraAplicacion({ children }) {
   }, [ubicacion.hash, ubicacion.pathname, ubicacion.search]);
 
   // Demostración por roles: sin sesión se va a la entrada; mientras se comprueba no se muestran datos.
+  if (expedienteIndependiente) {
+    return <main className="expediente-independiente-contenido" id="main-content" tabIndex="-1">{children ?? <Outlet />}</main>;
+  }
+
   const identidadLocal = IDENTIDAD_LOCAL;
 
   return (
@@ -250,9 +257,6 @@ export function EstructuraAplicacion({ children }) {
           >
             <PanelLeft size={20} aria-hidden="true" />
           </button>
-          <NavLink className="topbar-inicio" to="/dashboard" end aria-label="Inicio" title="Inicio">
-            <House size={20} aria-hidden="true" /><span>Inicio</span>
-          </NavLink>
           <div className="topbar-institution">
             <span className="topbar-eyebrow">Portal académico</span>
             <span className="topbar-title">Facultad de Ciencias de la Vida y Tecnologías</span>

@@ -102,10 +102,12 @@ export function adaptarPaginaTrabajosApi(respuesta, adaptarLista = adaptarListaT
   exigir(objeto(respuesta) && objeto(respuesta.paginacion) && objeto(respuesta.filtros));
   const { pagina, limite, total, paginas } = respuesta.paginacion;
   exigir(entero(pagina, 1) && entero(limite, 1) && entero(total, 0) && entero(paginas, 1));
-  const { periodo, periodos, estados, carreras = [], modalidades = [] } = respuesta.filtros;
+  const { periodo, periodos, estados, carreras = [], modalidades = [], tutores = [] } = respuesta.filtros;
   exigir(typeof periodo === 'string' && Array.isArray(periodos) && Array.isArray(estados)
     && periodos.every((p) => objeto(p) && typeof p.codigo === 'string' && typeof p.activo === 'boolean')
     && estados.every((estado) => typeof estado === 'string'));
+  exigir(Array.isArray(tutores) && tutores.every((tutor) => objeto(tutor)
+    && esUuidPostgres(tutor.id ?? '') && typeof tutor.nombre === 'string'));
   // RF-13: catálogos de los selectores; una respuesta anterior sin ellos deja las listas vacías.
   const catalogo = (lista) => {
     exigir(Array.isArray(lista) && lista.every((item) => objeto(item) && typeof item.codigo === 'string'
@@ -117,7 +119,7 @@ export function adaptarPaginaTrabajosApi(respuesta, adaptarLista = adaptarListaT
     paginacion: { pagina, limite, total, paginas },
     filtros: {
       periodo, periodos: periodos.map(({ codigo, nombre, activo }) => ({ codigo, nombre: nombre ?? null, activo })), estados,
-      carreras: catalogo(carreras), modalidades: catalogo(modalidades),
+      carreras: catalogo(carreras), modalidades: catalogo(modalidades), tutores: tutores.map(({ id, nombre }) => ({ id, nombre })),
     },
   };
 }

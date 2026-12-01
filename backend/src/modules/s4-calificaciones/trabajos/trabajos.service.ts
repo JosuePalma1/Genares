@@ -287,7 +287,11 @@ const FILTROS_PAGINA_TRABAJOS = `
     AND ($8::text IS NULL OR m.codigo = $8::text)
     AND ($9::text IS NULL OR strpos(${normalizarSql(`COALESCE(${NOMBRES_ESTUDIANTES}, '')`)}, $9::text) > 0)
     AND ($10::text IS NULL OR strpos(${normalizarSql("COALESCE(t.titulo, '')")}, $10::text) > 0)
-    AND ($11::text IS NULL OR strpos(${normalizarSql(`COALESCE(${NOMBRES_TUTORES}, '')`)}, $11::text) > 0)
+    AND ($11::text IS NULL OR strpos(${normalizarSql(`COALESCE(${NOMBRES_TUTORES}, '')`)}, $11::text) > 0
+      OR EXISTS (
+        SELECT 1 FROM s2.asignacion_tutor tut
+        WHERE tut.asignacion_tema_id = a.id AND tut.docente_id::text = $11::text
+      ))
 `;
 
 export const CONSULTA_PAGINA_TRABAJOS_MER = `
@@ -331,13 +335,24 @@ ${FILTRO_TRABAJOS_MER}
 ORDER BY 1
 `;
 
-/** Carreras y modalidades presentes en el periodo consultado, para los selectores de RF-13. */
+/** Carreras y tutores visibles del período, y el catálogo de modalidades de RF-13. */
 export const CONSULTA_CATALOGOS_TRABAJOS_MER = `
+WITH visibles AS (
+  SELECT a.id, c.codigo, c.nombre
+  ${FILTRO_TRABAJOS_MER}
+)
 SELECT
   COALESCE((SELECT jsonb_agg(jsonb_build_object('codigo', codigo, 'nombre', nombre) ORDER BY nombre, codigo)
-    FROM (SELECT DISTINCT c.codigo, c.nombre ${FILTRO_TRABAJOS_MER} AND c.codigo IS NOT NULL) x), '[]'::jsonb) AS carreras,
+    FROM (SELECT DISTINCT codigo, nombre FROM visibles WHERE codigo IS NOT NULL) x), '[]'::jsonb) AS carreras,
   COALESCE((SELECT jsonb_agg(jsonb_build_object('codigo', codigo, 'nombre', nombre) ORDER BY nombre, codigo)
-    FROM (SELECT DISTINCT m.codigo, m.nombre ${FILTRO_TRABAJOS_MER} AND m.codigo IS NOT NULL) x), '[]'::jsonb) AS modalidades
+    FROM gen.modalidad), '[]'::jsonb) AS modalidades,
+  COALESCE((SELECT jsonb_agg(jsonb_build_object('id', id, 'nombre', nombre) ORDER BY nombre, id)
+    FROM (
+      SELECT DISTINCT doc.id, concat_ws(' ', per.nombres, per.apellidos) AS nombre
+      FROM visibles v JOIN s2.asignacion_tutor tut ON tut.asignacion_tema_id = v.id
+      JOIN gen.docente doc ON doc.id = tut.docente_id
+      JOIN gen.persona per ON per.id = doc.persona_id
+    ) x), '[]'::jsonb) AS tutores
 `;
 
 export const CONSULTA_PERIODOS = `
@@ -355,12 +370,14 @@ export interface PaginaTrabajosMer {
     estados: string[];
     carreras: CatalogosTrabajos['carreras'];
     modalidades: CatalogosTrabajos['modalidades'];
+    tutores: CatalogosTrabajos['tutores'];
   };
 }
 
 interface CatalogosTrabajos {
   carreras: Array<{ codigo: string; nombre: string | null }>;
   modalidades: Array<{ codigo: string; nombre: string | null }>;
+  tutores: Array<{ id: string; nombre: string }>;
 }
 
 interface PersonaMer {
@@ -455,7 +472,7 @@ export class TrabajosService {
       paginacion: { pagina, limite, total, paginas: Math.max(1, Math.ceil(total / limite)) },
       filtros: {
         periodo: periodo ?? TODOS_LOS_PERIODOS, periodos, estados: estados.map(({ estado }) => estado),
-        carreras: catalogos?.carreras ?? [], modalidades: catalogos?.modalidades ?? [],
+        carreras: catalogos?.carreras ?? [], modalidades: catalogos?.modalidades ?? [], tutores: catalogos?.tutores ?? [],
       },
     };
   }

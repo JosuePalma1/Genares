@@ -1,17 +1,21 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Link, useParams, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import {
-  ArrowRight, BookOpenCheck, CalendarClock, Check, CheckCircle2, FileClock, FileSearch, GraduationCap,
+  ArrowRight, BookOpenCheck, CalendarClock, Check, CheckCircle2, ChevronDown, FileClock, FileSearch, GraduationCap,
   RefreshCw, UserRound, UsersRound,
 } from 'lucide-react';
-import { AlertaInstitucional, BotonVolver, EncabezadoPagina, EnlaceConsulta, EstadoVacio, etiquetaAlcanceEtapa, InsigniaEstado, InsigniaEstadoRegistro } from '../components/interfaz';
+import { AlertaInstitucional, BotonVolver, EncabezadoPagina, EnlaceConsulta, EstadoVacio, etiquetaAlcanceEtapa, InsigniaEstado } from '../components/interfaz';
 import { codigoVisibleTrabajo, estadoAcademicoLegible, referenciaTrabajo } from '../../domain/etiquetasAcademicas';
+import { etiquetaEstadoResultado } from '../../domain/seguimientoAcademico';
 import { usarPaginaTrabajosApi, usarTrabajoApi } from '../hooks/usarTrabajosApi';
 import { usarEvaluacionesTrabajoApi } from '../hooks/usarEvaluacionesApi';
 import { getJsonApi, postJsonApi, ErrorConexionApi, ErrorRespuestaApi } from '../services/clienteHttp';
+import { consultarDocumentos } from '../services/documentosApi';
 import { usarTrazabilidadTrabajoApi } from '../hooks/usarTrazabilidadTrabajoApi';
 import { usarValorDiferido } from '../hooks/usarValorDiferido';
 import { Paginador } from '../components/Paginador';
+import { ModalFormularioCatalogo } from '../components/ModalFormularioCatalogo';
+import { DialogoGenares } from '../components/dialogos';
 import { SelectorPeriodo } from '../components/SelectorPeriodo';
 import { RubricasPdfEstudiante } from '../components/RubricasPdfEstudiante';
 import './trabajosApi.css';
@@ -58,7 +62,7 @@ function EstadoCarga({ estado, error, reintentar }) {
 
 function datosTribunal(trabajo) {
   if (trabajo.estadoTribunal === 'CONFIRMADO' && trabajo.miembrosTribunal.length) {
-    return trabajo.miembrosTribunal.map(nombre).join(' · ');
+    return trabajo.miembrosTribunal.map(nombre).join(' / ');
   }
   if (trabajo.estadoTribunal === 'BORRADOR') return 'Propuesta registrada, pendiente de confirmación';
   return 'No hay tribunal confirmado';
@@ -194,7 +198,7 @@ function datosProgreso(trabajo, consultaEvaluaciones) {
     }
   };
 
-  return { etapas, estadoEtapas };
+  return { estadoEtapas };
 }
 
 function AvanceTrabajoApi({ trabajo, consultaEvaluaciones }) {
@@ -213,15 +217,7 @@ function AvanceTrabajoApi({ trabajo, consultaEvaluaciones }) {
     try {await postJsonApi(ruta+'/pasos/'+paso,{accion});setFlujo(await getJsonApi(ruta));}
     catch(e){setErrorFlujo(e.message);} finally{setOcupado(false);}
   }
-  const { etapas, estadoEtapas } = datosProgreso(trabajo, consultaEvaluaciones);
-  const evaluacionesPorMiembro = new Map();
-  for (const { evaluaciones } of etapas) {
-    for (const evaluacion of evaluaciones) {
-      const existentes = evaluacionesPorMiembro.get(evaluacion.idMiembroTribunal) ?? new Map();
-      existentes.set(evaluacion.id, evaluacion);
-      evaluacionesPorMiembro.set(evaluacion.idMiembroTribunal, existentes);
-    }
-  }
+  const { estadoEtapas } = datosProgreso(trabajo, consultaEvaluaciones);
 
   return (
     <section className="card trabajo-progress trabajo-progress-api" aria-labelledby={`trabajo-progress-${trabajo.id}`}>
@@ -260,40 +256,6 @@ function AvanceTrabajoApi({ trabajo, consultaEvaluaciones }) {
       {flujo?.historial?.length>0 && <details><summary>Historial de pasos</summary><ol>{flujo.historial.map((h,i)=>
         <li key={i}>{flujo.pasos.find(p=>p.id===h.paso)?.nombre} · {h.accion} · {h.actor} · {new Date(h.fecha).toLocaleString()}</li>)}</ol></details>}
       {errorFlujo && <p role="alert">{errorFlujo}</p>}
-      {trabajo.miembrosTribunal.length > 0 && (
-        <div className="tribunal-progress-grid">
-          {trabajo.miembrosTribunal.map((miembro) => {
-            const registros = [...(evaluacionesPorMiembro.get(miembro.idMiembroTribunal)?.values() ?? [])];
-            const cerradas = registros.filter(({ estado }) => estado === 'CERRADA').length;
-            const borradores = registros.filter(({ estado }) => estado === 'BORRADOR').length;
-            const mensaje = consultaEvaluaciones.estado === 'cargando'
-              ? 'Consultando estados de evaluación'
-              : consultaEvaluaciones.estado === 'error'
-                ? 'Estados de evaluación no disponibles'
-                : consultaEvaluaciones.estado !== 'listo'
-                  ? 'Evaluaciones no disponibles para este expediente'
-                  : `${cerradas} cerradas · ${borradores} borradores registrados`;
-            return (
-              <article className="tribunal-progress-miembro" key={miembro.idMiembroTribunal}>
-                <div className="tribunal-miembro-identity">
-                  <span className="avatar" aria-hidden="true">{nombre(miembro).charAt(0)}</span>
-                  <div>
-                    <small>Miembro del tribunal {miembro.posicion}</small>
-                    <strong>{nombre(miembro)}</strong>
-                  </div>
-                </div>
-                <div className="tribunal-miembro-estado">
-                  <InsigniaEstado tono={consultaEvaluaciones.estado === 'listo' ? (registros.length ? 'success' : 'neutral') : 'neutral'}>
-                    {consultaEvaluaciones.estado === 'listo' ? `${registros.length} registros` : 'Sin consulta'}
-                  </InsigniaEstado>
-                  <small>{mensaje}</small>
-                </div>
-              </article>
-            );
-          })}
-        </div>
-      )}
-      {trabajo.miembrosTribunal.length === 0 && <p className="trabajo-progress-empty">No hay miembros confirmados para mostrar estados de evaluación.</p>}
       <p className="trabajo-source-note">Las etapas sin evidencia de estado se mantienen sin marcar. Este resumen no reconstruye transiciones históricas.</p>
     </section>
   );
@@ -353,37 +315,114 @@ export function TrazabilidadTrabajoApi({ trabajoId }) {
   );
 }
 
+const normalizarNombreTutor = (nombre) => nombre.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLocaleLowerCase('es').trim();
+
+function FiltroTutor({ tutores, valor, alCambiar }) {
+  const [busqueda, establecerBusqueda] = useState('');
+  const [apertura, establecerApertura] = useState(null);
+  const [indiceActivo, establecerIndiceActivo] = useState(-1);
+  const abierto = apertura !== null;
+  const nombre = valor ? tutores.find(({ id }) => id === valor)?.nombre ?? 'Tutor seleccionado' : '';
+  const termino = normalizarNombreTutor(busqueda);
+  const coincidencias = tutores.filter((tutor) => normalizarNombreTutor(tutor.nombre).includes(termino));
+  const todos = { id: '', nombre: 'Todos los tutores' };
+  const opciones = termino ? [...coincidencias, todos] : [todos, ...coincidencias];
+  const idOpcion = (indice) => `trabajos-api-tutor-opcion-${indice}`;
+  const opcionActiva = abierto && opciones[indiceActivo] ? idOpcion(indiceActivo) : undefined;
+
+  useEffect(() => {
+    if (opcionActiva) document.getElementById(opcionActiva)?.scrollIntoView({ block: 'nearest', behavior: 'instant' });
+  }, [opcionActiva]);
+
+  function abrir(campo) {
+    const { top, bottom } = campo.getBoundingClientRect();
+    const espacioDebajo = window.innerHeight - bottom;
+    establecerApertura(espacioDebajo < 175 && top > espacioDebajo ? 'arriba' : 'abajo');
+  }
+
+  function cerrar() {
+    establecerApertura(null);
+    establecerBusqueda('');
+    establecerIndiceActivo(-1);
+  }
+
+  function seleccionar(id) {
+    alCambiar(id);
+    cerrar();
+  }
+
+  function alPresionarTecla(evento) {
+    if (evento.key === 'ArrowDown' || evento.key === 'ArrowUp') {
+      evento.preventDefault();
+      if (!abierto) abrir(evento.currentTarget);
+      const avance = evento.key === 'ArrowDown' ? 1 : -1;
+      establecerIndiceActivo((anterior) => anterior < 0 && avance < 0
+        ? opciones.length - 1 : (anterior + avance + opciones.length) % opciones.length);
+    } else if (abierto && evento.key === 'Enter' && opciones[indiceActivo]) {
+      evento.preventDefault();
+      seleccionar(opciones[indiceActivo].id);
+    } else if (abierto && evento.key === 'Escape') {
+      evento.preventDefault();
+      cerrar();
+    }
+  }
+
+  return (
+    <div className="field trabajos-api-filtro-tutor">
+      <label htmlFor="trabajos-api-tutor">Tutor</label>
+      <div className="trabajos-api-tutor-campo">
+        <input id="trabajos-api-tutor" className="input" role="combobox" type="text" autoComplete="off"
+          aria-expanded={abierto} aria-autocomplete="list" aria-controls={abierto ? 'trabajos-api-tutores-lista' : undefined}
+          aria-activedescendant={opcionActiva} value={abierto ? busqueda : nombre}
+          placeholder={abierto ? 'Buscar tutor' : 'Todos'}
+          onFocus={(evento) => abrir(evento.currentTarget)} onClick={(evento) => abrir(evento.currentTarget)}
+          onBlur={cerrar} onKeyDown={alPresionarTecla}
+          onChange={(evento) => {
+            if (!abierto) abrir(evento.currentTarget);
+            establecerBusqueda(evento.target.value);
+            establecerIndiceActivo(-1);
+          }} />
+        <ChevronDown size={16} className="trabajos-api-tutor-flecha" aria-hidden="true" />
+        {abierto && (
+          <div className="trabajos-api-tutor-menu" data-apertura={apertura}>
+            {coincidencias.length === 0 && <p role="status">{termino ? 'No se encontraron tutores.' : 'No hay tutores disponibles en este período.'}</p>}
+            <ul id="trabajos-api-tutores-lista" role="listbox" aria-label="Tutores">
+              {opciones.map(({ id, nombre: etiqueta }, indice) => (
+                <li key={id} id={idOpcion(indice)} role="option" aria-selected={id === valor}
+                  data-activa={indice === indiceActivo || undefined}
+                  onMouseDown={(evento) => evento.preventDefault()} onClick={() => seleccionar(id)}>
+                  {etiqueta}
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
 export function PaginaTrabajosApi() {
   const [parametros, establecerParametros] = useSearchParams();
   const leer = (clave, maximo = 160) => (parametros.get(clave) ?? '').slice(0, maximo);
   const busqueda = leer('buscar');
   const estadoFiltro = leer('estado', 40);
   const periodoFiltro = leer('periodo', 20);
-  const tribunalFiltro = ['con', 'sin'].includes(parametros.get('tribunal')) ? parametros.get('tribunal') : '';
   const carreraFiltro = leer('carrera', 30);
   const modalidadFiltro = leer('modalidad', 30);
-  const estudianteFiltro = leer('estudiante');
-  const temaFiltro = leer('tema');
-  const tutorFiltro = leer('tutor');
+  const tutorFiltro = leer('tutor').trim();
   const pagina = /^\d{1,6}$/.test(parametros.get('pagina') ?? '') ? Math.max(1, Number(parametros.get('pagina'))) : 1;
   const busquedaDiferida = usarValorDiferido(busqueda);
-  const estudianteDiferido = usarValorDiferido(estudianteFiltro);
-  const temaDiferido = usarValorDiferido(temaFiltro);
-  const tutorDiferido = usarValorDiferido(tutorFiltro);
 
   const filtros = useMemo(() => ({
     pagina, limite: TRABAJOS_POR_PAGINA,
     ...(periodoFiltro && { periodo: periodoFiltro }),
     ...(busquedaDiferida.trim() && { buscar: busquedaDiferida.trim() }),
     ...(estadoFiltro && { estado: estadoFiltro }),
-    ...(tribunalFiltro && { tribunal: tribunalFiltro }),
     ...(carreraFiltro && { carrera: carreraFiltro }),
     ...(modalidadFiltro && { modalidad: modalidadFiltro }),
-    ...(estudianteDiferido.trim() && { estudiante: estudianteDiferido.trim() }),
-    ...(temaDiferido.trim() && { tema: temaDiferido.trim() }),
-    ...(tutorDiferido.trim() && { tutor: tutorDiferido.trim() }),
-  }), [pagina, periodoFiltro, busquedaDiferida, estadoFiltro, tribunalFiltro, carreraFiltro, modalidadFiltro,
-    estudianteDiferido, temaDiferido, tutorDiferido]);
+    ...(tutorFiltro && { tutor: tutorFiltro }),
+  }), [pagina, periodoFiltro, busquedaDiferida, estadoFiltro, carreraFiltro, modalidadFiltro, tutorFiltro]);
   const consultaApi = usarPaginaTrabajosApi(filtros);
   const filas = consultaApi.trabajos;
   const total = consultaApi.paginacion?.total ?? 0;
@@ -391,10 +430,10 @@ export function PaginaTrabajosApi() {
   const periodos = consultaApi.filtros?.periodos ?? [];
   const carreras = consultaApi.filtros?.carreras ?? [];
   const modalidades = consultaApi.filtros?.modalidades ?? [];
+  const tutores = consultaApi.filtros?.tutores ?? [];
   const periodoVisible = periodoFiltro || consultaApi.filtros?.periodo || 'TODOS';
 
-  const adicionalesActivos = [tribunalFiltro, carreraFiltro, modalidadFiltro, estudianteFiltro, temaFiltro, tutorFiltro].filter(Boolean).length;
-  const filtrosActivos = Boolean(busqueda || estadoFiltro || periodoFiltro || adicionalesActivos);
+  const filtrosActivos = Boolean(busqueda || estadoFiltro || periodoFiltro || carreraFiltro || modalidadFiltro || tutorFiltro);
   const cambiarFiltro = (clave) => (valor) => {
     const siguientes = new URLSearchParams(parametros);
     if (valor) siguientes.set(clave, valor);
@@ -412,24 +451,24 @@ export function PaginaTrabajosApi() {
 
   return (
     <div className="trabajos-page">
-      <EncabezadoPagina
-        eyebrow="Seguimiento académico"
-        title="Trabajos de titulación"
-        description="Consulte los expedientes y sus relaciones académicas registradas."
-        breadcrumbs={[{ etiqueta: 'Inicio', to: '/dashboard' }, { etiqueta: 'Trabajos' }]}
-        actions={<button className="button button-outline" type="button" onClick={consultaApi.recargar}><RefreshCw size={16} aria-hidden="true" /> Actualizar</button>}
-      />
+      <header className="trabajos-api-cabecera">
+        <h1>Trabajos de titulación</h1>
+        <div className="field trabajos-api-buscador">
+          <label htmlFor="trabajos-api-busqueda">Buscar trabajo, estudiante, tutor o evaluador</label>
+          <input id="trabajos-api-busqueda" className="input" type="search" maxLength={160} value={busqueda}
+            onChange={(evento) => cambiarFiltro('buscar')(evento.target.value)} placeholder="Código, título, carrera o nombre" />
+        </div>
+        <button className="button button-outline" type="button" onClick={consultaApi.recargar}>
+          <RefreshCw size={16} aria-hidden="true" /> Actualizar
+        </button>
+      </header>
 
       <section className="trabajos-filters" aria-labelledby="trabajos-api-filtros">
         <header>
-          <h2 id="trabajos-api-filtros">Buscar y filtrar</h2>
+          <h2 id="trabajos-api-filtros">Filtros</h2>
           <span className="trabajos-result-count" aria-live="polite">{consultaApi.actualizando ? 'Actualizando…' : `${total} ${total === 1 ? 'trabajo' : 'trabajos'}`}</span>
         </header>
-        <div className="trabajos-api-filtros-principales">
-          <div className="field trabajos-search-field">
-            <label htmlFor="trabajos-api-busqueda">Buscar trabajo, estudiante, tutor o evaluador</label>
-            <input id="trabajos-api-busqueda" className="input" type="search" maxLength={160} value={busqueda} onChange={(evento) => cambiarFiltro('buscar')(evento.target.value)} placeholder="Código, título, carrera o nombre" />
-          </div>
+        <div className="trabajos-api-filtros-campos">
           <div className="field">
             <label htmlFor="trabajos-api-periodo">Período académico</label>
             <SelectorPeriodo id="trabajos-api-periodo" valor={periodoVisible} periodos={periodos} alCambiar={cambiarFiltro('periodo')} />
@@ -440,44 +479,20 @@ export function PaginaTrabajosApi() {
               <option value="">Todos</option>{estados.map((estado) => <option key={estado} value={estado}>{estadoLegible(estado)}</option>)}
             </select>
           </div>
-        </div>
-        <details className="trabajos-api-filtros-adicionales" open={adicionalesActivos > 0}>
-          <summary>Más filtros{adicionalesActivos > 0 ? ` (${adicionalesActivos} activos)` : ''}</summary>
-          <div className="trabajos-api-filtros-campos">
-            <div className="field">
-              <label htmlFor="trabajos-api-tribunal">Tribunal</label>
-              <select id="trabajos-api-tribunal" className="select" value={tribunalFiltro} onChange={(evento) => cambiarFiltro('tribunal')(evento.target.value)}>
-                <option value="">Todos</option>
-                <option value="con">Con integrantes asignados</option>
-                <option value="sin">Sin integrantes asignados</option>
-              </select>
-            </div>
-            <div className="field">
-              <label htmlFor="trabajos-api-carrera">Carrera</label>
-              <select id="trabajos-api-carrera" className="select" value={carreraFiltro} onChange={(evento) => cambiarFiltro('carrera')(evento.target.value)}>
-                <option value="">Todas</option>{carreras.map(({ codigo, nombre }) => <option key={codigo} value={codigo}>{nombre}</option>)}
-              </select>
-            </div>
-            <div className="field">
-              <label htmlFor="trabajos-api-modalidad">Modalidad</label>
-              <select id="trabajos-api-modalidad" className="select" value={modalidadFiltro} onChange={(evento) => cambiarFiltro('modalidad')(evento.target.value)}>
-                <option value="">Todas</option>{modalidades.map(({ codigo, nombre }) => <option key={codigo} value={codigo}>{nombre}</option>)}
-              </select>
-            </div>
-            <div className="field">
-              <label htmlFor="trabajos-api-estudiante">Estudiante</label>
-              <input id="trabajos-api-estudiante" className="input" type="search" maxLength={160} value={estudianteFiltro} onChange={(evento) => cambiarFiltro('estudiante')(evento.target.value)} placeholder="Nombre o apellido" />
-            </div>
-            <div className="field">
-              <label htmlFor="trabajos-api-tema">Tema</label>
-              <input id="trabajos-api-tema" className="input" type="search" maxLength={160} value={temaFiltro} onChange={(evento) => cambiarFiltro('tema')(evento.target.value)} placeholder="Parte del título" />
-            </div>
-            <div className="field">
-              <label htmlFor="trabajos-api-tutor">Tutor</label>
-              <input id="trabajos-api-tutor" className="input" type="search" maxLength={160} value={tutorFiltro} onChange={(evento) => cambiarFiltro('tutor')(evento.target.value)} placeholder="Nombre o apellido" />
-            </div>
+          <div className="field">
+            <label htmlFor="trabajos-api-carrera">Carrera</label>
+            <select id="trabajos-api-carrera" className="select" value={carreraFiltro} onChange={(evento) => cambiarFiltro('carrera')(evento.target.value)}>
+              <option value="">Todas</option>{carreras.map(({ codigo, nombre }) => <option key={codigo} value={codigo}>{nombre}</option>)}
+            </select>
           </div>
-        </details>
+          <div className="field">
+            <label htmlFor="trabajos-api-modalidad">Modalidad</label>
+            <select id="trabajos-api-modalidad" className="select" value={modalidadFiltro} onChange={(evento) => cambiarFiltro('modalidad')(evento.target.value)}>
+              <option value="">Todas</option>{modalidades.map(({ codigo, nombre }) => <option key={codigo} value={codigo}>{nombre}</option>)}
+            </select>
+          </div>
+          <FiltroTutor tutores={tutores} valor={tutorFiltro} alCambiar={cambiarFiltro('tutor')} />
+        </div>
         {filtrosActivos && <div className="trabajos-api-filtros-acciones"><button className="button button-outline" type="button" onClick={limpiar}>Limpiar filtros</button></div>}
       </section>
 
@@ -487,29 +502,52 @@ export function PaginaTrabajosApi() {
       )}
       {consultaApi.estado === 'listo' && filas.length > 0 && (
         <section className="trabajos-results" aria-labelledby="trabajos-api-listado">
-          <div className="trabajos-results-heading"><h2 id="trabajos-api-listado">Expedientes visibles</h2></div>
+          <div className="trabajos-results-heading"><h2 id="trabajos-api-listado">Expedientes</h2></div>
           <div className="trabajos-card-grid">
             {filas.map((trabajo) => {
               const tutor = trabajo.tutores.find(({ finalizadoEn }) => finalizadoEn === null);
               const progreso = progresoVerificadoTrabajo(trabajo);
               const codigo = codigoVisibleTrabajo(trabajo.codigo);
+              const estado = estadoLegible(trabajo.estado);
+              const estudiantes = trabajo.estudiantes.map(nombre).join(' / ') || 'Sin estudiantes asociados';
+              const nombreTutor = tutor ? nombre(tutor) : 'Sin tutor activo registrado';
+              const tribunal = datosTribunal(trabajo);
+              const rubrica = trabajo.rubrica ? `${trabajo.rubrica} · ${trabajo.versionRubrica ?? 'versión no indicada'}` : 'Sin versión asociada';
               return (
                 <article className="trabajo-list-card" key={trabajo.id}>
-                  <header>{codigo && <div className="trabajo-list-code"><GraduationCap size={17} /><span>{codigo}</span></div>}<div><InsigniaEstadoRegistro estadoRegistro={trabajo.estadoRegistro} /><InsigniaEstado tono={trabajo.estado === 'FINALIZADO' ? 'success' : 'info'}>{estadoLegible(trabajo.estado)}</InsigniaEstado></div></header>
-                  <div className="trabajo-list-main"><h3>{trabajo.titulo}</h3><div className="trabajo-list-tags"><span>{trabajo.modalidad}</span><span>{trabajo.carrera}</span><span>{trabajo.periodo}</span></div></div>
-                  <div className="trabajo-list-people">
-                    <div><span className="trabajo-list-label"><UsersRound size={16} /> Estudiantes</span><strong>{trabajo.estudiantes.map(nombre).join(' / ') || 'Sin estudiantes asociados'}</strong></div>
-                    <div><span className="trabajo-list-label"><UserRound size={16} /> Tutor activo</span><strong>{tutor ? nombre(tutor) : 'Sin tutor activo registrado'}</strong></div>
+                  <header className="trabajo-list-encabezado">
+                    <h3 title={trabajo.titulo}>{trabajo.titulo}</h3>
+                    <InsigniaEstado estado={estado} title={estado}>
+                      <span className="trabajo-list-texto-acotado">{estado}</span>
+                    </InsigniaEstado>
+                  </header>
+                  <div className="trabajo-list-main">
+                    <div className="trabajo-list-tags">
+                      <span title={trabajo.carrera}>{trabajo.carrera}</span>
+                      <span title={trabajo.modalidad}>{trabajo.modalidad}</span>
+                      <span className="trabajo-list-tag-periodo" title={trabajo.periodo}>{trabajo.periodo}</span>
+                      {codigo && <span className="trabajo-list-tag-codigo" title={codigo}>{codigo}</span>}
+                    </div>
                   </div>
-                  <div className="trabajo-list-tribunal"><span className="trabajo-list-label"><UsersRound size={16} /> Tribunal confirmado</span><span>{datosTribunal(trabajo)}</span></div>
+                  <div className="trabajo-list-people">
+                    <div><span className="trabajo-list-label"><UsersRound size={16} /> Estudiantes</span><strong className="trabajo-list-texto-acotado" title={estudiantes}>{estudiantes}</strong></div>
+                    <div><span className="trabajo-list-label"><UserRound size={16} /> Tutor activo</span><strong className="trabajo-list-texto-acotado" title={nombreTutor}>{nombreTutor}</strong></div>
+                  </div>
+                  <div className="trabajo-list-tribunal"><span className="trabajo-list-label"><UsersRound size={16} /> Tribunal confirmado</span><span className="trabajo-list-texto-acotado" title={tribunal}>{tribunal}</span></div>
                   <footer>
                     <div className="trabajo-stage-progress">
-                      {trabajo.versionFlujo > 1 ? <span>Flujo v{trabajo.versionFlujo} · consulte los hitos en el expediente</span> : <><span><strong>Progreso verificado: {progreso.porcentaje}%</strong> · {progreso.confirmados} de {progreso.total} hitos</span>
-                      <progress value={progreso.porcentaje} max="100" aria-label={`Progreso verificado ${progreso.porcentaje}%`} title="El avance cuenta únicamente los hitos respaldados por estados registrados." /></>}
-                      <span><strong>Rúbrica:</strong> {trabajo.rubrica ? `${trabajo.rubrica} · ${trabajo.versionRubrica ?? 'versión no indicada'}` : 'Sin versión asociada'}</span>
-                      <span>Evaluaciones escritas cerradas: <strong>{trabajo.escritasCerradas}</strong> · Sesiones: <strong>{trabajo.sesiones.length}</strong></span>
+                      <div className="trabajo-list-avance">
+                        {trabajo.versionFlujo > 1
+                          ? <span className="trabajo-list-texto-acotado">Flujo v{trabajo.versionFlujo} · consulte los hitos en el expediente</span>
+                          : <>
+                            <span className="trabajo-list-texto-acotado"><strong>Progreso verificado: {progreso.porcentaje}%</strong> · {progreso.confirmados} de {progreso.total} hitos</span>
+                            <progress value={progreso.porcentaje} max="100" aria-label={`Progreso verificado ${progreso.porcentaje}%`} title="El avance cuenta únicamente los hitos respaldados por estados registrados." />
+                          </>}
+                      </div>
+                      <span className="trabajo-list-rubrica" title={rubrica}><strong>Rúbrica:</strong> {rubrica}</span>
+                      <span className="trabajo-list-texto-acotado">Evaluaciones escritas cerradas: <strong>{trabajo.escritasCerradas}</strong> · Sesiones: <strong>{trabajo.sesiones.length}</strong></span>
                     </div>
-                    <EnlaceConsulta className="button button-outline" to={`/trabajos/${trabajo.id}`}>Ver expediente <ArrowRight size={17} aria-hidden="true" /></EnlaceConsulta>
+                    <EnlaceConsulta className="button button-outline" to={`/trabajos/${trabajo.id}`} vistaIndependiente>Ver expediente <ArrowRight size={17} aria-hidden="true" /></EnlaceConsulta>
                   </footer>
                 </article>
               );
@@ -522,14 +560,41 @@ export function PaginaTrabajosApi() {
   );
 }
 
-function relacionRubrica(trabajo) {
-  if (!trabajo.idVersionRubrica) return 'No hay una versión fijada en el registro.';
-  return [trabajo.rubrica ?? 'Rúbrica sin nombre', trabajo.versionRubrica ?? 'Versión no indicada',
-    trabajo.estadoVersionRubrica && estadoAcademicoLegible(trabajo.estadoVersionRubrica)].filter(Boolean).join(' · ');
+function IdentidadEstudianteTrabajo({ trabajo, estudiante }) {
+  const estado = trabajo.estadosEstudiantes?.find(({ idEstudiante }) => idEstudiante === estudiante.id)?.estado;
+  return (
+    <div className="trabajo-estudiante-identidad">
+      <span className="avatar" aria-hidden="true">{nombre(estudiante).charAt(0)}</span>
+      <div>
+        <strong>{nombre(estudiante)}</strong>
+        <div className="trabajo-estudiante-estado">
+          <small>{`Autoría ${estudiante.ordenAutoria}`}</small>
+          {estado && <InsigniaEstado estado={estadoLegible(estado)} />}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function pestanaOrigenExpediente() {
+  const origen = window.opener;
+  try {
+    return origen && !origen.closed && origen.location.origin === window.location.origin ? origen : null;
+  } catch {
+    return null;
+  }
 }
 
 export function PaginaDetalleTrabajoApi() {
   const { idTrabajo } = useParams();
+  const navegar = useNavigate();
+  const [parametros] = useSearchParams();
+  const [tribunalAbierto, establecerTribunalAbierto] = useState(false);
+  const [estudiantesAbierto, establecerEstudiantesAbierto] = useState(false);
+  const [estudianteActa, establecerEstudianteActa] = useState(null);
+  const [idResultado, establecerIdResultado] = useState(null);
+  const independiente = parametros.get('vista') === 'independiente';
+  const volver = <BotonVolver respaldo="/trabajos" cerrarPestana={independiente} />;
   const consultaTrabajo = usarTrabajoApi(idTrabajo);
   const trabajo = consultaTrabajo.trabajo;
   const puedeConsultarEvaluaciones = Boolean(trabajo?.idVersionRubrica && trabajo.estadoTribunal === 'CONFIRMADO');
@@ -537,16 +602,18 @@ export function PaginaDetalleTrabajoApi() {
 
   if (consultaTrabajo.estado !== 'listo') return (
     <div className="trabajo-detail-page">
-      <EncabezadoPagina title="Expediente de trabajo" breadcrumbs={[{ etiqueta: 'Trabajos', to: '/trabajos' }, 'Detalle']} actions={<BotonVolver respaldo="/trabajos" />} />
+      <div className="trabajo-detalle-retorno">{volver}</div>
+      <EncabezadoPagina title="Expediente de trabajo" />
       <EstadoCarga estado={consultaTrabajo.estado} error={consultaTrabajo.error} reintentar={consultaTrabajo.recargar} />
     </div>
   );
 
-  const estudiantesConResultado = new Set(
+  const resultadosPorEstudiante = new Map(
     consultaEvaluaciones.estado === 'listo'
-      ? consultaEvaluaciones.consolidacion.estudiantes.map(({ estudiante }) => estudiante.id)
+      ? consultaEvaluaciones.consolidacion.estudiantes.map((resultado) => [resultado.estudiante.id, resultado])
       : [],
   );
+  const resultadoSeleccionado = resultadosPorEstudiante.get(idResultado);
   const tutoresActivos = trabajo.tutores.filter(({ finalizadoEn }) => finalizadoEn === null);
   const tutoresAnteriores = trabajo.tutores.filter(({ finalizadoEn }) => finalizadoEn !== null);
 
@@ -557,64 +624,189 @@ export function PaginaDetalleTrabajoApi() {
     (e) => e.alcance === 'TRABAJO_COMPARTIDO' || e.tipo === 'ESCRITA' || e.codigo === 'ESC' || e.nombre.toLowerCase().includes('escrit'),
   );
   const revisionEscritaCompleta = Boolean(puedeConsultarEvaluaciones && etapaEscrita?.estado === 'COMPLETA');
+  const estudiantesConSustentacionHabilitada = trabajo.estudiantes.filter(({ id }) => {
+    const etapas = resultadosPorEstudiante.get(id)?.etapas ?? [];
+    const tieneEtapaOral = etapas.some(({ tipo, alcance }) => tipo === 'ORAL' && alcance === 'ESTUDIANTE_INDIVIDUAL');
+    if (!tieneEtapaOral || trabajo.estadoProceso === 'FINALIZADO') return false;
+
+    const sesionesVigentes = (trabajo.sesiones ?? []).filter(({ estado, participantes }) =>
+      estado !== 'CANCELADA' && participantes.includes(id));
+    return sesionesVigentes.length === 1 || (sesionesVigentes.length === 0 && trabajo.oralSinSesion === true);
+  });
+  const evaluacionOralHabilitada = estudiantesConSustentacionHabilitada.length > 0;
+  const rutaEvaluacion = `/evaluaciones/${trabajo.id}`;
+  const destinoEvaluacion = !evaluacionOralHabilitada
+    ? `${rutaEvaluacion}/escrita`
+    : trabajo.estudiantes.length === 1
+      ? `${rutaEvaluacion}/oral/${estudiantesConSustentacionHabilitada[0].id}`
+      : rutaEvaluacion;
+  const tipoEvaluacion = evaluacionOralHabilitada ? 'oral' : 'escrita';
+
+  async function confirmarIngresoEvaluacion(evento) {
+    evento.preventDefault();
+    const destino = evento.currentTarget.href;
+    const puedeCerrarPestana = independiente && Boolean(pestanaOrigenExpediente());
+    const respuesta = await DialogoGenares.fire({
+      icon: 'question',
+      title: `¿Calificar la evaluación ${tipoEvaluacion}?`,
+      text: puedeCerrarPestana
+        ? `Estás a punto de ir a calificar la evaluación ${tipoEvaluacion}. Esta pestaña se cerrará y la evaluación se abrirá en la pestaña de origen.`
+        : `Estás a punto de ir a calificar la evaluación ${tipoEvaluacion} en esta misma pestaña.`,
+      showCancelButton: true,
+      confirmButtonText: 'Aceptar',
+      cancelButtonText: 'Cancelar',
+    });
+    if (!respuesta.isConfirmed) return;
+
+    const origen = puedeCerrarPestana && pestanaOrigenExpediente();
+    if (origen) {
+      try {
+        origen.location.assign(destino);
+        window.close();
+        window.setTimeout(() => {
+          if (!window.closed) navegar(destinoEvaluacion);
+        }, 150);
+        return;
+      } catch {
+        // La pestaña de origen puede haber cambiado mientras se confirmaba.
+      }
+    }
+    navegar(destinoEvaluacion);
+  }
 
   return (
     <div className="pagina-detalle-trabajo trabajo-detail-page">
+      <div className="trabajo-detalle-retorno">
+        {volver}
+        {puedeConsultarEvaluaciones && (
+          <Link className="button button-primary" to={destinoEvaluacion} onClick={confirmarIngresoEvaluacion}>
+            <BookOpenCheck size={17} aria-hidden="true" />
+            {evaluacionOralHabilitada ? 'Evaluación oral' : 'Evaluación escrita'}
+          </Link>
+        )}
+      </div>
       <EncabezadoPagina
-        eyebrow="Expediente académico"
         title={trabajo.titulo}
         description={codigoVisibleTrabajo(trabajo.codigo) || undefined}
-        breadcrumbs={[{ etiqueta: 'Inicio', to: '/dashboard' }, { etiqueta: 'Trabajos', to: '/trabajos' }, { etiqueta: 'Detalle' }]}
-        meta={<div className="trabajo-detail-statuses"><InsigniaEstadoRegistro estadoRegistro={trabajo.estadoRegistro} /><InsigniaEstado tono={trabajo.estado === 'FINALIZADO' ? 'success' : 'info'}>{estadoLegible(trabajo.estado)}</InsigniaEstado></div>}
-        actions={(
-          <>
-            <BotonVolver respaldo="/trabajos" />
-            <Link className="button button-outline" to={`/trabajos/${trabajo.id}/tribunal`}><UsersRound size={17} /> Consultar tribunal</Link>
-            {puedeConsultarEvaluaciones && <Link className="button button-primary" to={`/evaluaciones/${trabajo.id}/escrita`}><BookOpenCheck size={17} /> Evaluaciones</Link>}
-            <Link className="button button-outline" to={`/documentos?${new URLSearchParams({ trabajoId: trabajo.id })}`}><FileSearch size={17} /> Rúbricas y documentos</Link>
-          </>
-        )}
       />
 
+      <ModalFormularioCatalogo abierto={tribunalAbierto} titulo="Tribunal del trabajo" descripcion={referenciaTrabajo(trabajo)}
+        etiquetaSeccion="" className="trabajo-tribunal-modal" alCerrar={() => establecerTribunalAbierto(false)}
+        acciones={<button className="button button-outline" type="button" onClick={() => establecerTribunalAbierto(false)}>Cerrar</button>}>
+        <ConsultaTribunalTrabajo trabajo={trabajo} />
+      </ModalFormularioCatalogo>
+
+      <ModalFormularioCatalogo abierto={estudiantesAbierto} titulo="Estudiantes del trabajo" descripcion={referenciaTrabajo(trabajo)}
+        etiquetaSeccion="" className="trabajo-estudiantes-modal" alCerrar={() => establecerEstudiantesAbierto(false)}
+        acciones={<button className="button button-outline" type="button" onClick={() => establecerEstudiantesAbierto(false)}>Cerrar</button>}>
+        {trabajo.estudiantes.length > 0 ? (
+          <div className="trabajo-participant-list">
+            {trabajo.estudiantes.map((estudiante) => (
+              <article key={estudiante.id}>
+                <IdentidadEstudianteTrabajo trabajo={trabajo} estudiante={estudiante} />
+              </article>
+            ))}
+          </div>
+        ) : <p>No hay estudiantes asociados a este trabajo.</p>}
+      </ModalFormularioCatalogo>
+
+      {estudianteActa && <ModalRequisitosActa trabajoId={trabajo.id} estudiante={estudianteActa} alCerrar={() => establecerEstudianteActa(null)} />}
+      {resultadoSeleccionado && (
+        <ModalResultadoTrabajo trabajo={trabajo} resultado={resultadoSeleccionado} alCerrar={() => establecerIdResultado(null)} />
+      )}
+
       <section className="trabajo-kpi-grid" aria-label="Resumen del expediente">
-        <article><UsersRound size={20} /><span>Estudiantes</span><strong>{trabajo.estudiantes.length}</strong><small>Asociados al trabajo</small></article>
-        <article><UsersRound size={20} /><span>Tribunal confirmado</span><strong>{trabajo.miembrosTribunal.length}</strong><small>{estadoAcademicoLegible(trabajo.estadoTribunal, 'Sin asignación activa')}</small></article>
+        <article className="trabajo-kpi-interactivo">
+          <button type="button" className="trabajo-kpi-accion" aria-haspopup="dialog" onClick={() => establecerEstudiantesAbierto(true)}>
+            <UsersRound size={20} aria-hidden="true" /><span>Estudiantes</span><strong>{trabajo.estudiantes.length}</strong><small>Asociados al trabajo</small>
+            <ArrowRight className="trabajo-kpi-flecha" size={16} aria-hidden="true" />
+          </button>
+        </article>
+        <article className="trabajo-kpi-interactivo">
+          <button type="button" className="trabajo-kpi-accion" aria-haspopup="dialog" onClick={() => establecerTribunalAbierto(true)}>
+            <UsersRound size={20} aria-hidden="true" /><span>Tribunal confirmado</span><strong>{trabajo.miembrosTribunal.length}</strong><small>{estadoAcademicoLegible(trabajo.estadoTribunal, 'Sin asignación activa')}</small>
+            <ArrowRight className="trabajo-kpi-flecha" size={16} aria-hidden="true" />
+          </button>
+        </article>
         <article><BookOpenCheck size={20} /><span>Versión de rúbrica</span><strong>{trabajo.idVersionRubrica ? trabajo.versionRubrica : 'Sin fijar'}</strong><small>{estadoAcademicoLegible(trabajo.estadoVersionRubrica, 'Sin versión asociada')}</small></article>
         <article><CalendarClock size={20} /><span>Sustentación</span><strong>{estadoAcademicoLegible(trabajo.programacion?.estado, 'Sin programación')}</strong><small>{trabajo.programacion ? `${trabajo.programacion.fechaProgramada} · ${trabajo.programacion.horaProgramada}` : 'No hay registro asociado'}</small></article>
       </section>
 
       <div className="trabajo-detail-columns">
         <section className="trabajo-detail-card" aria-labelledby="trabajo-api-identificacion">
-          <header><div><span className="section-kicker">Datos registrados</span><h2 id="trabajo-api-identificacion">Identificación académica</h2></div><GraduationCap size={22} aria-hidden="true" /></header>
-          <dl className="trabajo-detail-list">
-            <div><dt>Carrera</dt><dd>{trabajo.carrera} · {trabajo.codigoCarrera}</dd></div>
-            <div><dt>Modalidad</dt><dd>{trabajo.modalidad} · {trabajo.codigoModalidad}</dd></div>
-            <div><dt>Período académico</dt><dd>{trabajo.periodo}</dd></div>
-            <div><dt>Rúbrica y versión fijada</dt><dd>{relacionRubrica(trabajo)}</dd></div>
+          <header><h2 id="trabajo-api-identificacion">Identificación académica</h2><GraduationCap size={22} aria-hidden="true" /></header>
+          <dl className="trabajo-detail-list trabajo-identificacion-lista">
+            <div>
+              <dt>Carrera</dt>
+              <dd><span className="trabajo-identificacion-valor">{trabajo.carrera}</span>
+                {trabajo.codigoCarrera && <span className="trabajo-identificacion-codigo">{trabajo.codigoCarrera}</span>}
+              </dd>
+            </div>
+            <div>
+              <dt>Modalidad</dt>
+              <dd><span className="trabajo-identificacion-valor">{trabajo.modalidad}</span>
+                {trabajo.codigoModalidad && <span className="trabajo-identificacion-codigo">{trabajo.codigoModalidad}</span>}
+              </dd>
+            </div>
+            <div><dt>Período académico</dt><dd><span className="trabajo-identificacion-valor">{trabajo.periodo}</span></dd></div>
+            <div>
+              <dt>Rúbrica y versión fijada</dt>
+              <dd>{trabajo.idVersionRubrica ? (
+                <>
+                  <span className="trabajo-identificacion-valor">{trabajo.rubrica ?? 'Rúbrica sin nombre'}</span>
+                  <div className="trabajo-identificacion-meta">
+                    <span className="trabajo-identificacion-codigo">{trabajo.versionRubrica ?? 'Versión no indicada'}</span>
+                    {trabajo.estadoVersionRubrica && <InsigniaEstado estado={trabajo.estadoVersionRubrica}>{estadoAcademicoLegible(trabajo.estadoVersionRubrica)}</InsigniaEstado>}
+                  </div>
+                </>
+              ) : 'No hay una versión fijada en el registro.'}</dd>
+            </div>
+            <div className="trabajo-identificacion-tutores">
+              <dt>Tutores registrados</dt>
+              <dd>
+                {tutoresActivos.length === 0 && tutoresAnteriores.length === 0 && <p>No hay tutor registrado.</p>}
+                {tutoresActivos.map((tutor) => (
+                  <div className="trabajo-identificacion-tutor" key={tutor.idAsignacion}>
+                    <div className="trabajo-identificacion-meta">
+                      <span className="trabajo-identificacion-valor">{nombre(tutor)}</span><InsigniaEstado tono="success">Tutor activo</InsigniaEstado>
+                    </div>
+                    {tutor.carrera && <span className="trabajo-identificacion-secundario">{tutor.carrera}</span>}
+                  </div>
+                ))}
+                {tutoresAnteriores.map((tutor) => (
+                  <div className="trabajo-identificacion-tutor trabajo-identificacion-meta" key={tutor.idAsignacion}>
+                    <span className="trabajo-identificacion-valor">{nombre(tutor)}</span><InsigniaEstado tono="neutral">Asignación finalizada</InsigniaEstado>
+                  </div>
+                ))}
+              </dd>
+            </div>
           </dl>
         </section>
 
-        <section className="trabajo-detail-card" aria-labelledby="trabajo-api-participantes">
-          <header><div><span className="section-kicker">Relaciones actuales</span><h2 id="trabajo-api-participantes">Estudiantes y tutoría</h2></div><UsersRound size={22} aria-hidden="true" /></header>
+        <section className="trabajo-detail-card trabajo-estudiantes-panel" aria-labelledby="trabajo-api-participantes">
+          <header><h2 id="trabajo-api-participantes">Estudiantes</h2><UsersRound size={22} aria-hidden="true" /></header>
           <div className="trabajo-participant-list">
-            {trabajo.estudiantes.map((estudiante) => {
-              // RF-22: estado propio de cada estudiante, calculado por el servidor.
-              const estadoEstudiante = trabajo.estadosEstudiantes?.find(({ idEstudiante }) => idEstudiante === estudiante.id)?.estado;
-              return (
-              <article key={estudiante.id}><span className="avatar" aria-hidden="true">{nombre(estudiante).charAt(0)}</span><div><small>Estudiante · autoría {estudiante.ordenAutoria}{estadoEstudiante ? ` · ${estadoLegible(estadoEstudiante)}` : ''}</small><strong>{nombre(estudiante)}</strong>
-                <RubricasPdfEstudiante trabajo={trabajo} estudiante={estudiante} />
-              </div>
-                {estudiantesConResultado.has(estudiante.id) && <EnlaceConsulta className="button button-sm button-outline" to={`/resultados/${trabajo.id}/${estudiante.id}`}>Ver resultado</EnlaceConsulta>}
+            {trabajo.estudiantes.map((estudiante) => (
+              <article key={estudiante.id}>
+                <IdentidadEstudianteTrabajo trabajo={trabajo} estudiante={estudiante} />
+                <div className="trabajo-estudiante-recursos">
+                  <RubricasPdfEstudiante trabajo={trabajo} estudiante={estudiante} agrupar />
+                  <div className="trabajo-estudiante-acciones">
+                    {resultadosPorEstudiante.has(estudiante.id) && (
+                      <button className="button button-sm button-outline" type="button" aria-haspopup="dialog"
+                        aria-label={`Ver resultado de ${nombre(estudiante)}`} onClick={() => establecerIdResultado(estudiante.id)}>
+                        Ver resultado
+                      </button>
+                    )}
+                    <button className="button button-sm button-outline" type="button" aria-haspopup="dialog"
+                      aria-label={`Requisitos del acta de ${nombre(estudiante)}`} onClick={() => establecerEstudianteActa(estudiante)}>
+                      Requisitos del acta
+                    </button>
+                  </div>
+                </div>
               </article>
-              );
-            })}
+            ))}
             {trabajo.estudiantes.length === 0 && <p>No hay estudiantes asociados a este trabajo.</p>}
-          </div>
-          <div className="trabajo-api-tutors">
-            <h3>Tutores registrados</h3>
-            {tutoresActivos.length === 0 && tutoresAnteriores.length === 0 && <p>No hay tutor registrado.</p>}
-            {tutoresActivos.map((tutor) => <p key={tutor.idAsignacion}><strong>{nombre(tutor)}</strong> · Tutor activo{tutor.carrera ? ` · ${tutor.carrera}` : ''}</p>)}
-            {tutoresAnteriores.map((tutor) => <p key={tutor.idAsignacion}><strong>{nombre(tutor)}</strong> · Asignación finalizada</p>)}
           </div>
         </section>
       </div>
@@ -622,9 +814,9 @@ export function PaginaDetalleTrabajoApi() {
       <AvanceTrabajoApi trabajo={trabajo} consultaEvaluaciones={consultaEvaluaciones} />
 
       <section className="trabajo-tribunal-panel" aria-labelledby="trabajo-api-tribunal">
-        <header><div><span className="section-kicker">Relación de tribunal</span><h2 id="trabajo-api-tribunal">Miembros confirmados</h2><p>{trabajo.estadoTribunal ? estadoAcademicoLegible(trabajo.estadoTribunal) : 'No existe una asignación activa registrada.'}</p></div><Link className="button button-sm button-outline" to={`/trabajos/${trabajo.id}/tribunal`}>Ver detalle del tribunal</Link></header>
+        <header><div><span className="section-kicker">Relación de tribunal</span><h2 id="trabajo-api-tribunal">Miembros confirmados</h2><p>{trabajo.estadoTribunal ? estadoAcademicoLegible(trabajo.estadoTribunal) : 'No existe una asignación activa registrada.'}</p></div></header>
         {trabajo.miembrosTribunal.length ? (
-          <div className="trabajo-evaluator-grid">{trabajo.miembrosTribunal.map((miembro) => <article key={miembro.idMiembroTribunal}><div className="trabajo-evaluator-heading"><span className="trabajo-evaluator-index">{String(miembro.posicion).padStart(2, '0')}</span><div><small>Miembro del tribunal</small><strong>{nombre(miembro)}</strong></div></div><InsigniaEstado tono="success">Confirmado</InsigniaEstado></article>)}</div>
+          <TarjetasMiembrosConfirmados miembros={trabajo.miembrosTribunal} consultaEvaluaciones={consultaEvaluaciones} />
         ) : (
           <AlertaInstitucional tono="warning" titulo="Sin tribunal confirmado">{trabajo.estadoTribunal === 'BORRADOR' ? 'La propuesta todavía no está confirmada; no se presenta como tribunal activo.' : 'GENARES consulta la asignación confirmada cuando la proporciona el sistema responsable.'}</AlertaInstitucional>
         )}
@@ -638,7 +830,7 @@ export function PaginaDetalleTrabajoApi() {
             <div><dt>Sala</dt><dd>{trabajo.programacion.sala}</dd></div><div><dt>Duración estimada</dt><dd>{trabajo.programacion.duracionEstimadaMinutos} minutos</dd></div>
           </dl>
         ) : (
-          <div>
+          <div className="trabajo-programacion-vacia">
             <p>No hay una programación asociada a este trabajo.</p>
             {!revisionEscritaCompleta && (
               <p className="trabajo-api-description">
@@ -647,36 +839,28 @@ export function PaginaDetalleTrabajoApi() {
             )}
           </div>
         )}
-        <div className="trabajo-api-actions">
-          {trabajo.programacion ? (
+        {trabajo.programacion ? (
+          <div className="trabajo-api-actions">
             <Link className="button button-primary" to={`/cronograma?buscar=${encodeURIComponent(trabajo.codigo)}`}>
               <CalendarClock size={16} aria-hidden="true" /> Ver en cronograma
             </Link>
-          ) : revisionEscritaCompleta ? (
+          </div>
+        ) : revisionEscritaCompleta ? (
+          <div className="trabajo-api-actions">
             <Link className="button button-primary" to={`/cronograma?trabajoId=${trabajo.id}&nueva=1`}>
               <CalendarClock size={16} aria-hidden="true" /> Programar sustentación
             </Link>
-          ) : null}
-          <Link className="button button-sm button-outline" to="/cronograma">Consultar cronograma general</Link>
-        </div>
+          </div>
+        ) : null}
       </section>
 
       {puedeConsultarEvaluaciones && consultaEvaluaciones.estado === 'listo' && (
-        <section className="trabajo-detail-card" aria-labelledby="trabajo-api-evaluaciones">
+        <section className="trabajo-detail-card trabajo-etapas-resultados" aria-labelledby="trabajo-api-evaluaciones">
           <header><div><span className="section-kicker">Consulta desde Evaluaciones</span><h2 id="trabajo-api-evaluaciones">Etapas y resultados</h2></div><BookOpenCheck size={22} aria-hidden="true" /></header>
           <p className="trabajo-api-description">Los estados, pendientes y calificaciones corresponden a las evaluaciones registradas.</p>
           {(consultaEvaluaciones.consolidacion.estudiantes[0]?.etapas ?? []).map((etapa) => (
             <div className="trabajo-api-stage" key={etapa.id}><strong>{etapa.orden}. {etapa.nombre}</strong><span>{etiquetaAlcanceEtapa(etapa.alcance)} · {estadoAcademicoLegible(etapa.estado)}</span></div>
           ))}
-          <div className="trabajo-api-actions">
-            <Link className="button button-primary" to={`/evaluaciones/${trabajo.id}/escrita`}>Abrir evaluaciones escritas</Link>
-            {trabajo.estudiantes.length === 2 ? <Link className="button button-outline" to={`/evaluaciones/${trabajo.id}`}>Calificar sustentación de la bina</Link> : trabajo.estudiantes.map((estudiante) => (
-              <Link className="button button-outline" key={`oral-${estudiante.id}`} to={`/evaluaciones/${trabajo.id}/oral/${estudiante.id}`}>
-                Evaluar oral · {nombre(estudiante)}
-              </Link>
-            ))}
-            {trabajo.estudiantes.filter(({ id }) => estudiantesConResultado.has(id)).map((estudiante) => <Link className="button button-outline" key={estudiante.id} to={`/resultados/${trabajo.id}/${estudiante.id}`}>Resultado · {nombre(estudiante)}</Link>)}
-          </div>
         </section>
       )}
       {puedeConsultarEvaluaciones && consultaEvaluaciones.estado === 'error' && (
@@ -691,14 +875,127 @@ export function PaginaDetalleTrabajoApi() {
   );
 }
 
-export function PaginaTribunalTrabajoApi() {
-  const { idTrabajo } = useParams();
-  const consulta = usarTrabajoApi(idTrabajo);
-  if (consulta.estado !== 'listo') return <div className="trabajo-detail-page"><EncabezadoPagina title="Tribunal del trabajo" breadcrumbs={[{ etiqueta: 'Trabajos', to: '/trabajos' }, 'Tribunal']} /><EstadoCarga estado={consulta.estado} error={consulta.error} reintentar={consulta.recargar} /></div>;
-  const { trabajo } = consulta;
+function TarjetasMiembrosConfirmados({ miembros, consultaEvaluaciones }) {
+  const consultaLista = consultaEvaluaciones.estado === 'listo';
+  const evaluacionesPorMiembro = new Map();
+  for (const { evaluaciones } of etapasConsolidacion(consultaLista ? consultaEvaluaciones.consolidacion : null)) {
+    for (const evaluacion of evaluaciones) {
+      const existentes = evaluacionesPorMiembro.get(evaluacion.idMiembroTribunal) ?? new Map();
+      existentes.set(evaluacion.id, evaluacion);
+      evaluacionesPorMiembro.set(evaluacion.idMiembroTribunal, existentes);
+    }
+  }
+
   return (
-    <div className="trabajo-detail-page">
-      <EncabezadoPagina title="Tribunal del trabajo" description={referenciaTrabajo(trabajo)} breadcrumbs={[{ etiqueta: 'Trabajos', to: '/trabajos' }, { etiqueta: trabajo.titulo, to: `/trabajos/${trabajo.id}` }, 'Tribunal']} actions={<BotonVolver respaldo={`/trabajos/${trabajo.id}`} />} />
+    <div className="trabajo-evaluator-grid trabajo-miembros-confirmados">
+      {miembros.map((miembro) => {
+        const registros = [...(evaluacionesPorMiembro.get(miembro.idMiembroTribunal)?.values() ?? [])];
+        const cerradas = registros.filter(({ estado }) => estado === 'CERRADA').length;
+        const borradores = registros.filter(({ estado }) => estado === 'BORRADOR').length;
+        return (
+          <article key={miembro.idMiembroTribunal}>
+            <div className="trabajo-evaluator-heading">
+              <span className="trabajo-evaluator-index">{String(miembro.posicion).padStart(2, '0')}</span>
+              <div><small>Miembro del tribunal</small><strong>{nombre(miembro)}</strong></div>
+              <InsigniaEstado tono="success" className="trabajo-miembro-confirmado">Confirmado</InsigniaEstado>
+            </div>
+            <div className="trabajo-evaluator-registros">
+              {consultaLista ? (
+                <>
+                  <InsigniaEstado tono="neutral">{`${registros.length} ${registros.length === 1 ? 'registro' : 'registros'}`}</InsigniaEstado>
+                  <small>{`${cerradas} cerradas · ${borradores} borradores registrados`}</small>
+                </>
+              ) : <small>{consultaEvaluaciones.estado === 'cargando' ? 'Consultando evaluaciones…' : 'Evaluaciones no disponibles'}</small>}
+            </div>
+          </article>
+        );
+      })}
+    </div>
+  );
+}
+
+function ModalResultadoTrabajo({ trabajo, resultado, alCerrar }) {
+  const notaFinal = resultado.resultadoFinal;
+  const miembros = new Map(trabajo.miembrosTribunal.map((miembro) => [miembro.idMiembroTribunal, nombre(miembro)]));
+  return (
+    <ModalFormularioCatalogo abierto titulo="Resultado individual" descripcion={nombre(resultado.estudiante)} etiquetaSeccion=""
+      className="trabajo-resultado-modal" alCerrar={alCerrar}
+      acciones={<button className="button button-outline" type="button" onClick={alCerrar}>Cerrar</button>}>
+      <div className="trabajo-resultado-resumen">
+        <span>Calificación final de consulta</span>
+        <strong>{notaFinal ? `${notaFinal.calificacion} / ${notaFinal.calificacionMaxima}` : 'Sin calificación final'}</strong>
+        <InsigniaEstado tono={notaFinal ? 'success' : 'neutral'}>{etiquetaEstadoResultado(resultado.estado)}</InsigniaEstado>
+      </div>
+      {resultado.etapas.length > 0 && (
+        <section>
+          <h3>Evaluación por etapa</h3>
+          <ul className="trabajo-resultado-etapas">
+            {resultado.etapas.map((etapa) => (
+              <li key={etapa.id}>
+                <div className="trabajo-resultado-etapa">
+                  <div><strong>{etapa.nombre}</strong><small>{estadoAcademicoLegible(etapa.estado)}</small></div>
+                  <span>{etapa.promedioEtapa?.presentado != null ? `${etapa.promedioEtapa.presentado} / ${etapa.calificacionMaxima}` : 'Sin promedio'}</span>
+                </div>
+                {etapa.evaluadoresPendientes.length > 0 && (
+                  <div className="trabajo-resultado-pendientes">
+                    <span>Evaluadores pendientes</span>
+                    <ul>{etapa.evaluadoresPendientes.map(({ idMiembroTribunal, posicion, causa }) => (
+                      <li key={idMiembroTribunal}>{miembros.get(idMiembroTribunal) ?? `Evaluador ${posicion}`} · {estadoAcademicoLegible(causa)}</li>
+                    ))}</ul>
+                  </div>
+                )}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+    </ModalFormularioCatalogo>
+  );
+}
+
+function ModalRequisitosActa({ trabajoId, estudiante, alCerrar }) {
+  const [consulta, establecerConsulta] = useState({ estado: 'cargando' });
+  const [intento, establecerIntento] = useState(0);
+
+  useEffect(() => {
+    const controlador = new AbortController();
+    consultarDocumentos(`/trabajos/${encodeURIComponent(trabajoId)}`, controlador.signal).then((contexto) => {
+      const pendientes = contexto?.actas?.find(({ estudianteId }) => estudianteId === estudiante.id)?.pendientes;
+      if (!Array.isArray(pendientes) || !pendientes.every((pendiente) => typeof pendiente === 'string')) throw new ErrorRespuestaApi();
+      if (!controlador.signal.aborted) establecerConsulta({ estado: 'listo', pendientes });
+    }).catch((error) => {
+      if (!controlador.signal.aborted) establecerConsulta({ estado: 'error', error });
+    });
+    return () => controlador.abort();
+  }, [trabajoId, estudiante.id, intento]);
+
+  function reintentar() {
+    establecerConsulta({ estado: 'cargando' });
+    establecerIntento((actual) => actual + 1);
+  }
+
+  return (
+    <ModalFormularioCatalogo abierto titulo="Requisitos del acta" descripcion={nombre(estudiante)} etiquetaSeccion=""
+      className="trabajo-acta-modal" alCerrar={alCerrar}
+      acciones={<button className="button button-outline" type="button" onClick={alCerrar}>Cerrar</button>}>
+      {consulta.estado === 'cargando' && <p role="status">Consultando los requisitos del acta…</p>}
+      {consulta.estado === 'error' && <AlertaInstitucional role="alert" tono="warning" titulo="No se pudieron consultar los requisitos del acta">
+        {consulta.error?.status === 403 || consulta.error?.status === 401 ? <p>Tu perfil no tiene acceso a esta consulta.</p>
+          : <button className="button button-sm button-outline" type="button" onClick={reintentar}>Reintentar</button>}
+      </AlertaInstitucional>}
+      {consulta.estado === 'listo' && (consulta.pendientes.length > 0 ? (
+        <section>
+          <h3>Pendientes para generar el documento numerado</h3>
+          <ul>{consulta.pendientes.map((pendiente) => <li key={pendiente}>{pendiente}</li>)}</ul>
+        </section>
+      ) : <p>Los requisitos del acta están completos.</p>)}
+    </ModalFormularioCatalogo>
+  );
+}
+
+function ConsultaTribunalTrabajo({ trabajo }) {
+  return (
+    <>
       <AlertaInstitucional titulo="Consulta de asignación">
         GENARES muestra la relación recibida del sistema responsable. La conformación y confirmación institucional del tribunal corresponde al sistema responsable; esta pantalla no modifica asignaciones.
       </AlertaInstitucional>
@@ -708,6 +1005,19 @@ export function PaginaTribunalTrabajoApi() {
           : <EstadoVacio title="No hay miembros confirmados" description={trabajo.estadoTribunal === 'BORRADOR' ? 'Existe una propuesta, pero no está confirmada.' : 'No hay un tribunal confirmado para este trabajo.'} />}
         <p>Fecha de confirmación: {trabajo.tribunalConfirmadoEn ? new Date(trabajo.tribunalConfirmadoEn).toLocaleString('es-EC') : 'No registrada'}</p>
       </section>
+    </>
+  );
+}
+
+export function PaginaTribunalTrabajoApi() {
+  const { idTrabajo } = useParams();
+  const consulta = usarTrabajoApi(idTrabajo);
+  if (consulta.estado !== 'listo') return <div className="trabajo-detail-page"><EncabezadoPagina title="Tribunal del trabajo" breadcrumbs={[{ etiqueta: 'Trabajos', to: '/trabajos' }, 'Tribunal']} /><EstadoCarga estado={consulta.estado} error={consulta.error} reintentar={consulta.recargar} /></div>;
+  const { trabajo } = consulta;
+  return (
+    <div className="trabajo-detail-page">
+      <EncabezadoPagina title="Tribunal del trabajo" description={referenciaTrabajo(trabajo)} breadcrumbs={[{ etiqueta: 'Trabajos', to: '/trabajos' }, { etiqueta: trabajo.titulo, to: `/trabajos/${trabajo.id}` }, 'Tribunal']} actions={<BotonVolver respaldo={`/trabajos/${trabajo.id}`} />} />
+      <ConsultaTribunalTrabajo trabajo={trabajo} />
     </div>
   );
 }

@@ -49,7 +49,7 @@ export class ConsultarTrabajosDto {
   @IsOptional() @IsString() @MaxLength(160)
   tema?: string;
 
-  /** RF-13 · Parte del nombre de un tutor. */
+  /** RF-13 · Identificador del docente seleccionado o parte del nombre de un tutor. */
   @IsOptional() @IsString() @MaxLength(160)
   tutor?: string;
 }

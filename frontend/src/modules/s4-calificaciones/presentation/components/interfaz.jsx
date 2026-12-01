@@ -86,16 +86,19 @@ export function InsigniaEstadoRegistro({ estadoRegistro = 1, className = '' }) {
   return <InsigniaEstado estado="visible" tono="neutral" className={className}>Estado: 1 · visible</InsigniaEstado>;
 }
 
-export function EnlaceConsulta({ to, children, ...props }) {
+export function EnlaceConsulta({ to, children, vistaIndependiente = false, ...props }) {
   const { pathname, search, hash } = useLocation();
   const origen = origenConsultaValido(`${pathname}${search}${hash}`);
-  const destino = origen ? `${to}?${new URLSearchParams({ volver: origen })}` : to;
-  return <Link {...props} to={destino} target="_blank" rel="noopener noreferrer">
+  const parametros = new URLSearchParams();
+  if (origen) parametros.set('volver', origen);
+  if (vistaIndependiente) parametros.set('vista', 'independiente');
+  const destino = parametros.size ? `${to}?${parametros}` : to;
+  return <Link {...props} to={destino} target="_blank" rel={vistaIndependiente ? 'opener' : 'noopener noreferrer'}>
     {children}<span className="sr-only"> (abre en otra pestaña)</span>
   </Link>;
 }
 
-export function BotonVolver({ respaldo = '/dashboard', children = 'Volver', className = '', ...props }) {
+export function BotonVolver({ respaldo = '/dashboard', children = 'Volver', className = '', cerrarPestana = false, ...props }) {
   const navegar = useNavigate();
   const { search } = useLocation();
 
@@ -107,6 +110,13 @@ export function BotonVolver({ respaldo = '/dashboard', children = 'Volver', clas
       rutaRespaldo: origenConsultaValido(new URLSearchParams(search).get('volver')) ?? respaldo,
     });
     if (!(await confirmarDescarteCambiosConDialogo())) return;
+    if (cerrarPestana) {
+      window.close();
+      window.setTimeout(() => {
+        if (!window.closed) navegar(decision.usarHistorial ? -1 : decision.destino);
+      }, 150);
+      return;
+    }
     navegar(decision.usarHistorial ? -1 : decision.destino);
   };
 

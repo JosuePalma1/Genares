@@ -1,36 +1,648 @@
-.trabajos-api-filtros-principales,
-.trabajos-api-filtros-campos {
+.modal-catalogo:is(.trabajo-tribunal-modal, .trabajo-estudiantes-modal, .trabajo-acta-modal, .trabajo-resultado-modal) {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+:is(.trabajo-tribunal-modal, .trabajo-estudiantes-modal, .trabajo-acta-modal, .trabajo-resultado-modal) .modal-catalogo-cabecera > div {
+  min-width: 0;
+}
+
+:is(.trabajo-tribunal-modal, .trabajo-estudiantes-modal, .trabajo-acta-modal, .trabajo-resultado-modal) .modal-catalogo-campos {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.trabajo-resultado-resumen {
   display: grid;
-  align-items: end;
-  gap: .9rem;
+  justify-items: start;
+  gap: 0.3rem;
+  padding: 0.8rem;
+  border-radius: var(--radius-md);
+  background: var(--color-surface-subtle);
 }
-.trabajos-api-filtros-principales {
-  grid-template-columns: minmax(0, 1.5fr) repeat(2, minmax(0, 1fr));
-  padding: 1rem 1.25rem;
+
+.trabajo-resultado-resumen > span:first-child,
+.trabajo-resultado-etapa small,
+.trabajo-resultado-pendientes {
+  color: var(--color-text-secondary);
+  font-size: var(--text-sm);
 }
-.trabajos-api-filtros-adicionales {
-  margin: 0 1.25rem 1rem;
-  border: 1px solid var(--color-border-subtle, #d7e1e7);
-  border-radius: .6rem;
+
+.trabajo-resultado-resumen > strong {
+  font-size: var(--text-xl);
 }
-.trabajos-api-filtros-adicionales summary {
-  padding: .65rem .8rem;
-  cursor: pointer;
+
+.trabajo-resultado-resumen .estado-badge {
+  max-width: 100%;
+  white-space: normal;
+}
+
+.trabajo-resultado-etapas {
+  display: grid;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.trabajo-resultado-etapas > li {
+  padding: 0.7rem 0.8rem;
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-md);
+}
+
+.trabajo-resultado-etapa {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 0.3rem 0.7rem;
+}
+
+.trabajo-resultado-etapa small {
+  display: block;
+}
+
+.trabajo-resultado-etapa > span {
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+
+.trabajo-resultado-pendientes {
+  margin-top: 0.45rem;
+}
+
+.trabajo-resultado-pendientes ul {
+  margin: 0.2rem 0 0;
+  padding-inline-start: 1.1rem;
+}
+
+.trabajo-acta-modal .modal-catalogo-campos :is(h3, ul, p) {
+  margin-bottom: 0;
+}
+
+.trabajo-acta-modal ul {
+  padding-inline-start: 1.35rem;
+}
+
+.trabajo-acta-modal li + li {
+  margin-top: 0.35rem;
+}
+
+.trabajo-estudiantes-modal .trabajo-participant-list {
+  padding: 0;
+}
+
+.trabajo-kpi-grid > .trabajo-kpi-interactivo {
+  display: block;
+  padding: 0;
+}
+
+.trabajo-kpi-accion {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: var(--space-1) var(--space-3);
+  width: 100%;
+  height: 100%;
+  padding: var(--space-4);
+  border: 0;
+  border-radius: inherit;
+  background: transparent;
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+
+.trabajo-kpi-accion:is(:hover, :focus-visible) {
+  background: var(--color-primary-soft);
+}
+
+.trabajo-kpi-accion > :is(span, strong, small) {
+  grid-column: 2;
+}
+
+.trabajo-kpi-accion .trabajo-kpi-flecha {
+  grid-column: 3;
+  grid-row: 1;
+}
+
+.trabajo-detail-list.trabajo-identificacion-lista dt {
+  color: var(--color-text-secondary);
+  font-weight: 600;
+}
+
+.trabajo-detail-list.trabajo-identificacion-lista dd {
+  display: grid;
+  justify-items: start;
+  gap: 0.35rem;
+  font-weight: 400;
+}
+
+.trabajo-identificacion-valor {
+  color: var(--color-text-primary);
+  font-size: var(--text-base);
   font-weight: 650;
 }
-.trabajos-api-filtros-campos {
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
-  padding: .25rem .8rem .8rem;
+
+.trabajo-identificacion-codigo {
+  max-width: 100%;
+  padding: 0.1rem 0.5rem;
+  border-radius: 0.35rem;
+  background: var(--color-surface-muted);
+  color: var(--color-text-secondary);
+  font-size: var(--text-xs);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
 }
-.trabajos-api-filtros-principales .field,
-.trabajos-api-filtros-principales .select,
+
+.trabajo-identificacion-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.3rem 0.55rem;
+  min-width: 0;
+}
+
+.trabajo-identificacion-secundario {
+  display: block;
+  margin-top: 0.2rem;
+  color: var(--color-text-secondary);
+  font-size: var(--text-sm);
+}
+
+.trabajo-identificacion-tutores {
+  grid-column: 1 / -1;
+  overflow-wrap: anywhere;
+}
+
+.trabajo-identificacion-tutores p {
+  margin: 0;
+}
+
+.trabajo-identificacion-tutor + .trabajo-identificacion-tutor {
+  padding-top: 0.4rem;
+  border-top: 1px solid var(--color-border-subtle);
+}
+
+.trabajo-estudiantes-panel {
+  display: flex;
+  flex-direction: column;
+}
+
+.trabajo-estudiantes-panel .trabajo-participant-list {
+  flex: 1;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+}
+
+.trabajo-estudiantes-panel .trabajo-participant-list article {
+  display: grid;
+  align-content: start;
+  gap: 0.75rem;
+}
+
+.trabajo-estudiantes-panel .trabajo-participant-list article > div {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.trabajo-participant-list article > .trabajo-estudiante-identidad {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: start;
+  gap: 0.6rem;
+}
+
+.trabajo-estudiante-identidad .avatar {
+  width: 2.25rem;
+  height: 2.25rem;
+}
+
+.trabajo-estudiante-identidad strong {
+  display: block;
+  font-size: var(--text-base);
+  line-height: 1.35;
+}
+
+.trabajo-estudiante-estado {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.5rem;
+  margin-top: 0.3rem;
+}
+
+.trabajo-estudiante-estado .estado-badge {
+  max-width: 100%;
+  min-width: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.trabajo-estudiante-estado .estado-badge::before {
+  flex-shrink: 0;
+}
+
+.trabajo-estudiante-recursos {
+  padding-top: 0.6rem;
+  border-top: 1px solid var(--color-border-subtle);
+}
+
+.trabajo-estudiante-recursos .rubricas-pdf-encabezado {
+  flex-basis: 100%;
+  color: var(--color-text-secondary);
+  font-size: var(--text-xs);
+  font-weight: 750;
+}
+
+.pagina-detalle-trabajo .trabajo-detail-columns > .trabajo-detail-card > header {
+  align-items: center;
+  padding-block: 0.85rem;
+}
+
+.pagina-detalle-trabajo .trabajo-detail-columns > .trabajo-detail-card > header h2 {
+  margin: 0;
+}
+
+.pagina-detalle-trabajo .trabajo-detail-list dd {
+  overflow-wrap: anywhere;
+}
+
+@media (min-width: 1000px) {
+  .pagina-detalle-trabajo.trabajo-detail-page .trabajo-detail-columns {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  }
+}
+
+.trabajo-estudiante-acciones {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin-top: 0.5rem;
+}
+
+.trabajo-estudiante-acciones .button {
+  max-width: 100%;
+  white-space: normal;
+  text-align: start;
+}
+
+.trabajo-programacion-vacia {
+  display: grid;
+  gap: 0.5rem;
+  padding: var(--space-4) var(--space-5);
+}
+
+.trabajo-programacion-vacia p {
+  margin: 0;
+}
+
+.trabajo-programacion-vacia .trabajo-api-description {
+  color: var(--color-text-secondary);
+}
+
+.trabajo-miembros-confirmados .trabajo-evaluator-heading {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 0.5rem 0.65rem;
+  overflow-wrap: anywhere;
+}
+
+.trabajo-miembro-confirmado {
+  grid-column: 3;
+  grid-row: 1;
+  justify-self: end;
+}
+
+.trabajo-evaluator-registros {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem 0.65rem;
+  padding: 0.65rem var(--space-4);
+  color: var(--color-text-secondary);
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 540px) {
+  .trabajo-miembros-confirmados .trabajo-evaluator-index {
+    grid-row: 1 / span 2;
+  }
+
+  .trabajo-miembros-confirmados .trabajo-evaluator-heading > div {
+    grid-column: 2 / -1;
+    grid-row: 2;
+  }
+}
+
+.trabajo-tribunal-modal .trabajo-evaluator-grid {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+  padding: clamp(0.65rem, 2vw, 1rem);
+}
+
+.trabajo-tribunal-modal .trabajo-evaluator-heading {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 0.5rem;
+  padding: clamp(0.6rem, 2vw, 0.9rem);
+}
+
+.trabajo-tribunal-modal .trabajo-evaluator-index {
+  width: 2rem;
+  height: 2rem;
+}
+
+.trabajo-tribunal-modal .trabajo-evaluator-grid > article > .estado-badge {
+  margin: 0.4rem 0.65rem 0.6rem;
+}
+
+.trabajo-tribunal-modal .trabajo-tribunal-panel > p {
+  margin: 0;
+  padding: 0 clamp(0.65rem, 2vw, 1rem) 0.85rem;
+}
+
+.expediente-independiente-contenido {
+  width: min(100%, 90rem);
+  min-height: 100dvh;
+  margin-inline: auto;
+  padding: 0 clamp(1rem, 3vw, 2rem) 2rem;
+}
+
+.trabajo-detalle-retorno {
+  position: sticky;
+  top: var(--header-height, 0px);
+  z-index: 10;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: stretch;
+  gap: 0.5rem;
+  padding-block: 0.65rem;
+  background: var(--color-surface-page, #f4f7fa);
+  background: color-mix(in srgb, var(--color-surface-page, #f4f7fa) 85%, transparent);
+  backdrop-filter: blur(2px);
+}
+
+.trabajo-detalle-retorno > a.button {
+  margin-inline-start: auto;
+}
+
+.expediente-independiente-contenido .trabajo-detalle-retorno {
+  top: 0;
+}
+
+@media (max-width: 480px) {
+  .trabajo-detalle-retorno > .button {
+    padding-inline: 0.6rem;
+  }
+}
+
+.trabajo-etapas-resultados:has(> .trabajo-api-stage) {
+  padding-bottom: var(--space-4);
+}
+
+.pagina-detalle-trabajo .trabajo-etapas-resultados > .trabajo-api-stage:last-child {
+  border-bottom-color: transparent;
+}
+
+.trabajos-api-cabecera {
+  position: sticky;
+  top: var(--header-height);
+  z-index: 10;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 26rem) auto;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.5rem 0;
+  margin-bottom: 0.75rem;
+  background: var(--color-surface-page, #f4f7fa);
+}
+
+.trabajos-api-cabecera h1 {
+  margin: 0;
+}
+
+.trabajos-api-cabecera > .button {
+  align-self: end;
+}
+
+.trabajos-api-buscador,
+.trabajos-api-buscador .input {
+  min-width: 0;
+  width: 100%;
+}
+
+@media (min-width: 1200px) {
+  .trabajos-api-cabecera {
+    grid-template-columns: minmax(13rem, 1fr) minmax(0, 42rem) auto;
+  }
+
+  .trabajos-api-cabecera .trabajos-api-buscador {
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    column-gap: 0.75rem;
+  }
+
+  .trabajos-api-cabecera > .button {
+    align-self: center;
+  }
+}
+
+@media (max-width: 1080px) {
+  .react-app-shell:has(.app-topbar.cabecera-oculta) .trabajos-api-cabecera {
+    top: 0;
+  }
+}
+
+@media (max-width: 850px) {
+  .trabajos-api-cabecera {
+    grid-template-columns: minmax(0, 1fr) auto;
+    row-gap: 0.5rem;
+  }
+
+  .trabajos-api-cabecera h1 {
+    grid-column: 1 / -1;
+    font-size: 1.25rem;
+  }
+}
+
+.trabajos-api-filtros-campos {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
+  align-items: start;
+  gap: 0.75rem;
+  padding: 1rem 1.25rem;
+}
+
+.trabajos-page .trabajos-filters {
+  overflow: visible;
+}
+
+.trabajos-page .trabajos-filters > header {
+  border-start-start-radius: inherit;
+  border-start-end-radius: inherit;
+}
+
+.trabajos-api-filtro-tutor,
+.trabajos-api-tutor-campo {
+  min-width: 0;
+}
+
+.trabajos-api-tutor-campo {
+  position: relative;
+}
+
+.trabajos-api-tutor-campo .input {
+  width: 100%;
+  padding-inline-end: 2rem;
+}
+
+.trabajos-api-tutor-campo .input[aria-expanded="false"]::placeholder {
+  color: var(--color-text-primary);
+  opacity: 1;
+}
+
+.trabajos-api-tutor-flecha {
+  position: absolute;
+  inset-inline-end: 0.7rem;
+  top: 50%;
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+
+.trabajos-api-tutor-menu {
+  position: absolute;
+  z-index: 11;
+  inset-inline: 0;
+  top: calc(100% + 0.25rem);
+  border: 1px solid var(--color-border-default);
+  border-radius: 0.6rem;
+  background: var(--color-surface-raised, #fff);
+  box-shadow: var(--elevation-low);
+}
+
+.trabajos-api-tutor-menu[data-apertura="arriba"] {
+  top: auto;
+  bottom: calc(100% + 0.25rem);
+}
+
+.trabajos-api-tutor-menu ul {
+  max-height: min(11rem, 35dvh);
+  margin: 0;
+  padding: 0.25rem;
+  list-style: none;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+}
+
+.trabajos-api-tutor-menu li {
+  padding: 0.45rem 0.65rem;
+  border-radius: 0.35rem;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.trabajos-api-tutor-menu li:is(:hover, [data-activa], [aria-selected="true"]) {
+  background: var(--color-primary-soft, #e9f2fb);
+}
+
+.trabajos-api-tutor-menu p {
+  margin: 0;
+  padding: 0.5rem 0.65rem 0;
+  font-size: 0.875rem;
+}
 .trabajos-api-filtros-campos .field,
 .trabajos-api-filtros-campos .select { min-width: 0; }
 .trabajos-api-filtros-acciones { padding: 0 1.25rem 1rem; }
-@media (max-width: 1024px) {
-  .trabajos-api-filtros-principales { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .trabajos-api-filtros-principales .trabajos-search-field { grid-column: 1 / -1; }
+
+.trabajos-card-grid {
+  grid-auto-rows: 1fr;
 }
+
+.trabajos-card-grid .trabajo-list-card > .trabajo-list-encabezado {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) fit-content(44%);
+  align-items: start;
+  gap: 0.65rem;
+  padding-block: 0.7rem 0.4rem;
+}
+
+.trabajo-list-encabezado h3 {
+  display: -webkit-box;
+  min-width: 0;
+  min-block-size: 2.6em;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  margin: 0;
+  color: var(--color-text-primary);
+  font-size: var(--text-xl);
+  line-height: 1.3;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.trabajo-list-encabezado .estado-badge::before {
+  flex-shrink: 0;
+}
+
+.trabajos-card-grid .trabajo-list-main {
+  padding-block: 0.45rem 0.65rem;
+}
+
+.trabajos-card-grid .trabajo-list-tags {
+  flex-wrap: nowrap;
+  gap: 0.35rem;
+  margin-top: 0;
+}
+
+.trabajos-card-grid .trabajo-list-tags span,
+.trabajo-list-card .trabajo-list-rubrica {
+  display: block;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.trabajos-card-grid .trabajo-list-tags span {
+  line-height: 28px;
+  padding-inline: 0.55rem;
+}
+
+.trabajos-card-grid .trabajo-list-tags .trabajo-list-tag-periodo {
+  flex-shrink: 0;
+  max-width: 35%;
+}
+
+.trabajos-card-grid .trabajo-list-tags .trabajo-list-tag-codigo {
+  max-width: 25%;
+}
+
+.trabajos-card-grid .trabajo-list-texto-acotado {
+  display: -webkit-box;
+  block-size: 2.9em;
+  min-width: 0;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  line-height: 1.45;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.trabajo-list-encabezado .estado-badge .trabajo-list-texto-acotado {
+  block-size: auto;
+  white-space: normal;
+}
+
+.trabajo-list-card .trabajo-stage-progress {
+  min-width: 0;
+  font-size: var(--text-xs);
+  line-height: 1.45;
+}
+
+.trabajo-list-avance {
+  display: grid;
+  grid-template-rows: 2.9em 7px;
+  gap: 0.25rem;
+}
+
 @media (max-width: 540px) {
-  .trabajos-api-filtros-principales { grid-template-columns: minmax(0, 1fr); }
+  .trabajos-api-filtros-campos { padding-inline: 0.75rem; }
 }
