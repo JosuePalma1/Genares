@@ -123,7 +123,7 @@ export interface IntervaloProgramacion {
   estado: string;
 }
 
-function minutosDesdeMedianoche(hora: string): number {
+export function minutosDesdeMedianoche(hora: string): number {
   const [horas, minutos, segundos = '0'] = hora.split(':');
   return Number(horas) * 60 + Number(minutos) + Number(segundos) / 60;
 }

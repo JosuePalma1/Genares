@@ -380,7 +380,7 @@ interface CatalogosTrabajos {
   tutores: Array<{ id: string; nombre: string }>;
 }
 
-interface PersonaMer {
+export interface PersonaMer {
   id: string;
   nombre: string;
   nombres: string;
@@ -405,7 +405,7 @@ export interface TrabajoMer extends Record<string, unknown> {
   estadoRegistro: 0 | 1;
   versionRubrica: string | null;
   evaluadoresAsignados: number;
-  evaluadores: PersonaMer[];
+  evaluadores: Array<PersonaMer & { idDocente?: string }>;
   escritasCerradas: number;
   estudiantes: PersonaMer[];
   sesiones: {

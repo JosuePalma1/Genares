@@ -9,6 +9,7 @@ import { esEstadoRegistroValido, esRegistroVisible } from '../../domain/estadoRe
 const ESTADOS = new Set(['PROGRAMADA', 'EN_SUSTENTACION', 'FINALIZADA', 'COMPLETADA', 'CANCELADA']);
 const ESTADOS_CRONOGRAMA = new Set(['PROGRAMADA', 'EN_CURSO_O_PENDIENTE', 'FINALIZADA', 'CANCELADA']);
 const RUTA = '/programaciones-sustentacion';
+const FILAS_CONFIRMACION_POR_SOLICITUD = 50;
 
 function esObjeto(valor) {
   return valor !== null && typeof valor === 'object' && !Array.isArray(valor);
@@ -225,6 +226,39 @@ export function crearServicioProgramacionesApi(cliente) {
     async crear(datos, options) {
       return adaptarProgramacionApi(await cliente.postJson(RUTA, mapearCrearProgramacion(datos), options));
     },
+    async proponer(datos, options) {
+      const respuesta = await cliente.postJson(`${RUTA}/propuesta`, datos, options);
+      const contextoValido = (fila) => esObjeto(fila) && esUuidPostgres(fila.idTrabajo ?? '')
+        && typeof fila.titulo === 'string' && typeof fila.carrera === 'string'
+        && Array.isArray(fila.estudiantes) && fila.estudiantes.every((nombre) => typeof nombre === 'string');
+      exigir(Array.isArray(respuesta?.asignadas) && Array.isArray(respuesta.pendientes)
+        && respuesta.asignadas.every((fila) => contextoValido(fila) && Array.isArray(fila.idEstudiantes)
+          && mapearCrearProgramacion(fila))
+        && respuesta.pendientes.every((fila) => contextoValido(fila) && typeof fila.motivo === 'string'));
+      return respuesta;
+    },
+    async confirmarLote(filas, options) {
+      const programaciones = filas.map(mapearCrearProgramacion);
+      const resultados = [];
+      for (let inicio = 0; inicio < programaciones.length; inicio += FILAS_CONFIRMACION_POR_SOLICITUD) {
+        const grupo = programaciones.slice(inicio, inicio + FILAS_CONFIRMACION_POR_SOLICITUD);
+        try {
+          const respuesta = await cliente.postJson(`${RUTA}/confirmar-lote`, { programaciones: grupo }, options);
+          const solicitadas = new Set(grupo.map(({ idTrabajo }) => idTrabajo));
+          exigir(Array.isArray(respuesta?.resultados) && respuesta.resultados.length === solicitadas.size
+            && respuesta.resultados.every((fila) => solicitadas.delete(fila?.idTrabajo)
+              && (esUuidPostgres(fila.id ?? '') || typeof fila.error === 'string')));
+          resultados.push(...respuesta.resultados);
+        } catch (error) {
+          return [
+            ...resultados,
+            ...grupo.map(({ idTrabajo }) => ({ idTrabajo, error: `${error.message} Actualice el cronograma antes de reintentar.` })),
+            ...programaciones.slice(inicio + grupo.length).map(({ idTrabajo }) => ({ idTrabajo, error: 'Esta asignación aún no se envió.' })),
+          ];
+        }
+      }
+      return resultados;
+    },
     async actualizar(datos, options) {
       const { id, dto } = mapearActualizacionProgramacion(datos);
       return adaptarProgramacionApi(await cliente.putJson(`${RUTA}/${encodeURIComponent(id)}`, dto, options));
@@ -252,5 +286,7 @@ export const consultarDisponibilidadSalaApi = (...args) => programacionesApi.con
 export const obtenerProgramacionApi = (...args) => programacionesApi.obtener(...args);
 export const obtenerImpresionProgramacionesApi = (...args) => programacionesApi.impresion(...args);
 export const crearProgramacionApi = (...args) => programacionesApi.crear(...args);
+export const proponerProgramacionesApi = (...args) => programacionesApi.proponer(...args);
+export const confirmarProgramacionesApi = (...args) => programacionesApi.confirmarLote(...args);
 export const actualizarProgramacionApi = (...args) => programacionesApi.actualizar(...args);
 export const cambiarEstadoProgramacionApi = (...args) => programacionesApi.cambiarEstado(...args);

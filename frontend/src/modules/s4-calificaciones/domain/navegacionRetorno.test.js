@@ -19,6 +19,7 @@ function crearAlmacenamiento() {
 describe('navegacion de retorno', () => {
   it('mantiene los filtros del listado y restringe los orígenes de consulta', () => {
     expect(origenConsultaValido('/trabajos?buscar=Andrea&pagina=2')).toBe('/trabajos?buscar=Andrea&pagina=2');
+    expect(origenConsultaValido('/cronograma?buscar=Andrea')).toBe('/cronograma?buscar=Andrea');
     expect(origenConsultaValido('/trabajos/trabajo-184')).toBe('/trabajos/trabajo-184');
     expect(origenConsultaValido('//example.com/trabajos')).toBeNull();
     expect(origenConsultaValido('/entrar')).toBeNull();

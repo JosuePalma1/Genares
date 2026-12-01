@@ -273,7 +273,7 @@ function TrabajosDelIndicador({ periodo, carrera, estado, mostrarModal }) {
           {consulta.trabajos.map((trabajo) => (
             <li key={trabajo.id}>
               <div><strong>{referenciaTrabajo(trabajo)}</strong><small>{etiquetaEstadoTrabajo(trabajo.estado)}</small></div>
-              <EnlaceConsulta className="button button-outline" to={`/trabajos/${trabajo.id}`}>Abrir expediente</EnlaceConsulta>
+              <EnlaceConsulta className="button button-outline" to={`/trabajos/${trabajo.id}`} vistaIndependiente>Abrir expediente</EnlaceConsulta>
             </li>
           ))}
         </ul>

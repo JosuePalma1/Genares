@@ -7,6 +7,7 @@ import {
 import { AlertaInstitucional, BotonVolver, EncabezadoPagina, EnlaceConsulta, EstadoVacio, etiquetaAlcanceEtapa, InsigniaEstado } from '../components/interfaz';
 import { codigoVisibleTrabajo, estadoAcademicoLegible, referenciaTrabajo } from '../../domain/etiquetasAcademicas';
 import { etiquetaEstadoResultado } from '../../domain/seguimientoAcademico';
+import { origenConsultaValido } from '../../domain/navegacionRetorno';
 import { usarPaginaTrabajosApi, usarTrabajoApi } from '../hooks/usarTrabajosApi';
 import { usarEvaluacionesTrabajoApi } from '../hooks/usarEvaluacionesApi';
 import { getJsonApi, postJsonApi, ErrorConexionApi, ErrorRespuestaApi } from '../services/clienteHttp';
@@ -640,6 +641,8 @@ export function PaginaDetalleTrabajoApi() {
     : trabajo.estudiantes.length === 1
       ? `${rutaEvaluacion}/oral/${estudiantesConSustentacionHabilitada[0].id}`
       : rutaEvaluacion;
+  const origenEvaluacion = independiente ? origenConsultaValido(parametros.get('volver')) : null;
+  const enlaceEvaluacion = origenEvaluacion ? `${destinoEvaluacion}?${new URLSearchParams({ volver: origenEvaluacion })}` : destinoEvaluacion;
   const tipoEvaluacion = evaluacionOralHabilitada ? 'oral' : 'escrita';
 
   async function confirmarIngresoEvaluacion(evento) {
@@ -664,14 +667,14 @@ export function PaginaDetalleTrabajoApi() {
         origen.location.assign(destino);
         window.close();
         window.setTimeout(() => {
-          if (!window.closed) navegar(destinoEvaluacion);
+          if (!window.closed) navegar(enlaceEvaluacion, { replace: true });
         }, 150);
         return;
       } catch {
         // La pestaña de origen puede haber cambiado mientras se confirmaba.
       }
     }
-    navegar(destinoEvaluacion);
+    navegar(enlaceEvaluacion, { replace: independiente });
   }
 
   return (
@@ -679,7 +682,7 @@ export function PaginaDetalleTrabajoApi() {
       <div className="trabajo-detalle-retorno">
         {volver}
         {puedeConsultarEvaluaciones && (
-          <Link className="button button-primary" to={destinoEvaluacion} onClick={confirmarIngresoEvaluacion}>
+          <Link className="button button-primary" to={enlaceEvaluacion} onClick={confirmarIngresoEvaluacion}>
             <BookOpenCheck size={17} aria-hidden="true" />
             {evaluacionOralHabilitada ? 'Evaluación oral' : 'Evaluación escrita'}
           </Link>

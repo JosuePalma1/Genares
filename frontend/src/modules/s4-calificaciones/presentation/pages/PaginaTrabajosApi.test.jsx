@@ -227,6 +227,13 @@ describe('recorrido API de trabajos', () => {
     expect(barra).toContain('Evaluación escrita</a>');
   });
 
+  it('conserva la URL filtrada del cronograma al abrir la evaluación desde un expediente independiente', () => {
+    const volver = '/cronograma?buscar=Andrea&rango=SEMANA&orden=DESC&pagina=2';
+    const parametros = new URLSearchParams({ vista: 'independiente', volver });
+    const html = renderEnRuta(`/trabajos/${trabajoId}?${parametros}`, <PaginaDetalleTrabajoApi />);
+    expect(html).toContain(`/evaluaciones/${trabajoId}/escrita?${new URLSearchParams({ volver })}`);
+  });
+
   it('muestra el estado calculado de cada estudiante en el expediente (RF-22)', () => {
     usarTrabajoApi.mockReturnValue({
       estado: 'listo', recargar: vi.fn(),

@@ -2,6 +2,7 @@ import { DataSource } from 'typeorm';
 import { TrabajosService } from '../trabajos/trabajos.service';
 import { CONSULTA_ESTUDIANTES_PROGRAMABLES, ProgramacionesSustentacionService } from './programaciones-sustentacion.service';
 import { HorarioProgramacion } from './reglas-programacion-sustentacion';
+import { CONSULTA_CRUCE_PERSONAS } from './ocupacion-programacion.sql';
 
 /** RN-27 (motivo de reprogramación) y RN-28 (sesiones separadas para una bina). */
 const TRABAJO = '11111111-1111-4111-8111-111111111111';
@@ -14,9 +15,11 @@ function preparar(
   oralIniciada = false,
   horarioProgramacion?: HorarioProgramacion,
   limiteAlcanzado = false,
+  personasOcupadas = false,
 ) {
   const query = jest.fn(async (sql: string, _parametros?: unknown[]) => {
     if (sql === CONSULTA_ESTUDIANTES_PROGRAMABLES) return estudiantes;
+    if (sql === CONSULTA_CRUCE_PERSONAS) return [{ tribunal: personasOcupadas, estudiante: false }];
     if (sql.includes('FROM s4.procesos_evaluacion p') && sql.includes('JOIN s2.asignacion_tema a')) {
       return [{ id: 'p1', idAsignacion: TRABAJO, horarioProgramacion }];
     }
@@ -45,6 +48,26 @@ beforeEach(() => jest.useFakeTimers({ now: new Date('2026-12-01T12:00:00Z') }));
 afterEach(() => jest.useRealTimers());
 
 describe('creación de sesiones por estudiante', () => {
+  it('vuelve a comprobar los cruces de personas al guardar una propuesta', async () => {
+    const { servicio, llamada } = preparar([{ id: A, programado: false }], false, undefined, false, true);
+    const resultado = await servicio.confirmarLote({ programaciones: [{ ...base, idEstudiantes: [A] }] }, 'actor', true, '');
+    expect(resultado.resultados).toEqual([{ idTrabajo: TRABAJO, error: expect.stringMatching(/tribunal/) }]);
+    expect(llamada('INSERT INTO s4.programaciones_sustentacion')).toBeUndefined();
+  });
+
+  it('informa el guardado y conserva el motivo de rechazo de cada trabajo del lote', async () => {
+    const { servicio } = preparar([{ id: A, programado: false }, { id: B, programado: true }]);
+    const otroTrabajo = '11111111-1111-4111-8111-111111111112';
+    const resultado = await servicio.confirmarLote({ programaciones: [
+      { ...base, idEstudiantes: [A] },
+      { ...base, idTrabajo: otroTrabajo, idEstudiantes: [B] },
+    ] }, 'actor', true, '');
+    expect(resultado.resultados).toEqual([
+      { idTrabajo: TRABAJO, id: SESION },
+      { idTrabajo: otroTrabajo, error: expect.stringMatching(/ya tiene una programación/) },
+    ]);
+  });
+
   it('rechaza una tercera sustentación aunque se use otra sala', async () => {
     const { servicio, llamada } = preparar([{ id: A, programado: false }], false, undefined, true);
     await expect(servicio.crear(base, 'actor', true)).rejects.toThrow('límite de 2 sustentaciones simultáneas');

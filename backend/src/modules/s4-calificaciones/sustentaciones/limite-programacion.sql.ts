@@ -1,15 +1,17 @@
 // Las carreras con cupo propio se cuentan aparte. Un límite nulo vuelve al cupo de Todas.
 export const LIMITE_SIMULTANEAS_PREDETERMINADO = 2;
 
-export const CONSULTA_LIMITE_SIMULTANEAS = `
-WITH limites AS (
+export const LIMITES_PROGRAMACION_SQL = `
   SELECT DISTINCT ON (f.carrera) f.carrera,
     (to_jsonb(f)->'horario_programacion'->>'limiteSimultaneas')::int AS limite
   FROM s4.version_flujo f
   WHERE f.modalidad IS NULL AND f.periodo IS NULL
     AND to_jsonb(f)->'horario_programacion' ? 'limiteSimultaneas'
   ORDER BY f.carrera, f.version DESC
-), ambito AS (
+`;
+
+export const CONSULTA_LIMITE_SIMULTANEAS = `
+WITH limites AS (${LIMITES_PROGRAMACION_SQL}), ambito AS (
   SELECT l.carrera, COALESCE(l.limite, (SELECT limite FROM limites WHERE carrera IS NULL), $6::int) AS limite
   FROM s2.asignacion_tema a
   JOIN gen.tema t ON t.id = a.tema_id

@@ -48,6 +48,23 @@ const filtros = {
 afterEach(() => vi.restoreAllMocks());
 
 describe('servicio API de cronogramas', () => {
+  it('envía las asignaciones masivas en grupos y conserva los resultados confirmados si falla otra solicitud', async () => {
+    const programaciones = Array.from({ length: 101 }, (_, i) => ({
+      ...programacion, idTrabajo: `22222222-2222-4222-8222-${String(i + 1).padStart(12, '0')}`, idEstudiantes: [ids.student],
+    }));
+    const postJson = vi.fn()
+      .mockImplementationOnce(async (_url, { programaciones: grupo }) => ({
+        resultados: grupo.map(({ idTrabajo }) => ({ idTrabajo, id: ids.schedule })),
+      }))
+      .mockRejectedValueOnce(new Error('Conexión interrumpida'));
+    const servicio = crearServicioProgramacionesApi({ postJson });
+    const resultado = await servicio.confirmarLote(programaciones);
+    expect(postJson.mock.calls.map(([, { programaciones: grupo }]) => grupo.length)).toEqual([50, 50]);
+    expect(resultado.filter(({ id }) => id)).toHaveLength(50);
+    expect(resultado[50].error).toContain('Actualice el cronograma');
+    expect(resultado[100].error).toBe('Esta asignación aún no se envió.');
+  });
+
   it('usa fechas inclusivas para hoy, mañana y la semana institucional', () => {
     expect(rangoRapidoCronograma('HOY', '2026-11-27')).toEqual({ desde: '2026-11-27', hasta: '2026-11-27' });
     expect(rangoRapidoCronograma('MANANA', '2026-12-31')).toEqual({ desde: '2027-01-01', hasta: '2027-01-01' });

@@ -5,6 +5,7 @@ import { referenciaTrabajo } from '../../domain/etiquetasAcademicas';
 import { fechaHoyInstitucional } from '../../domain/horarioProgramacion';
 import { listarProgramacionesApi } from '../services/programacionesApi';
 import { ModalFormularioCatalogo } from './ModalFormularioCatalogo';
+import { EnlaceConsulta } from './interfaz';
 
 const DIAS_SEMANA = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'];
 const ESTADOS_SESION = {
@@ -37,7 +38,7 @@ function ModalSustentacionesDelDia({ fecha, sesiones, alCerrar }) {
                 <small><time dateTime={`${fecha}T${sesion.horaProgramada}`}>{sesion.horaProgramada}</time> · {sesion.sala} · {sesion.carrera.nombre}</small>
                 <small>{ESTADOS_SESION[estadoSesion(sesion)]}</small>
               </div>
-              <Link className="button button-outline" to={`/trabajos/${sesion.idTrabajo}`} onClick={alCerrar}>Abrir expediente</Link>
+              <EnlaceConsulta className="button button-outline" to={`/trabajos/${sesion.idTrabajo}`} vistaIndependiente>Abrir expediente</EnlaceConsulta>
             </li>
           ))}
         </ul>

@@ -16,7 +16,7 @@ export function esRutaInternaGenares(ruta) {
 export function origenConsultaValido(ruta) {
   if (!esRutaInternaGenares(ruta)) return null;
   const { pathname, search, hash } = new URL(ruta, 'https://genares.local');
-  if (!/^\/(dashboard|mis-evaluaciones|coordinacion|secretaria|consulta|trabajos(?:\/[a-z\d-]+)?)$/i.test(pathname)) return null;
+  if (!/^\/(dashboard|cronograma|mis-evaluaciones|coordinacion|secretaria|consulta|trabajos(?:\/[a-z\d-]+)?)$/i.test(pathname)) return null;
   return `${pathname}${search}${hash}`;
 }
 

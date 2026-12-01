@@ -5,7 +5,9 @@ import {
   BadRequestException,
   ConflictException,
   ForbiddenException,
+  HttpException,
   Injectable,
+  Logger,
   NotFoundException,
 } from '@nestjs/common';
 import { DataSource, EntityManager } from 'typeorm';
@@ -18,7 +20,10 @@ import { CambiarEstadoProgramacionDto } from './dto/cambiar-estado-programacion.
 import { ConsultarProgramacionesDto, TODOS_LOS_PERIODOS_PROGRAMACION } from './dto/consultar-programaciones.dto';
 import { CrearProgramacionDto } from './dto/crear-programacion.dto';
 import { ConsultarDisponibilidadSalaDto } from './dto/horario-sala.dto';
-import { CONSULTA_LIMITE_SIMULTANEAS, LIMITE_SIMULTANEAS_PREDETERMINADO } from './limite-programacion.sql';
+import { CONSULTA_LIMITE_SIMULTANEAS, LIMITES_PROGRAMACION_SQL, LIMITE_SIMULTANEAS_PREDETERMINADO } from './limite-programacion.sql';
+import { ConfirmarProgramacionesDto, ProponerProgramacionesDto } from './dto/programacion-masiva.dto';
+import { CONSULTA_CRUCE_PERSONAS, CONSULTA_OCUPACION_JORNADA } from './ocupacion-programacion.sql';
+import { claveSala, IntervaloSustentacion, planificarSustentaciones, TrabajoPorProgramar } from './propuesta-programacion';
 import {
   validarFechaProgramada,
   validarHoraProgramada,
@@ -31,6 +36,7 @@ import {
   validarMotivoReprogramacion,
   HorarioProgramacion,
   validarHorarioProgramacion,
+  minutosDesdeMedianoche,
 } from './reglas-programacion-sustentacion';
 
 // t es el tema de la asignación. Se usa la política vigente para sesiones nuevas y existentes.
@@ -171,6 +177,7 @@ ORDER BY estudiante.id
 
 @Injectable()
 export class ProgramacionesSustentacionService {
+  private readonly logger = new Logger(ProgramacionesSustentacionService.name);
   constructor(private readonly dataSource: DataSource, private readonly trabajos: TrabajosService) {}
 
   async capacidades(actorId: string, puedeAdministrar: boolean, accesoLocal = false): Promise<Record<string, boolean>> {
@@ -277,7 +284,7 @@ export class ProgramacionesSustentacionService {
     };
   }
 
-  async trabajosDisponibles(filtros: ConsultarProgramacionesDto, rol = ''): Promise<Record<string, unknown>> {
+  async trabajosDisponibles(filtros: ConsultarProgramacionesDto, rol = '') {
     // PostgreSQL descarta los trabajos con todos sus estudiantes programados (incluso en programaciones
     // ocultas) o sin tribunal completo; la regla de elegibilidad se vuelve a comprobar sobre el detalle.
     const [candidatos, catalogos] = await Promise.all([
@@ -319,6 +326,107 @@ export class ProgramacionesSustentacionService {
   }
 
   async crear(dto: CrearProgramacionDto, actorId: string, accesoLocal = false, rol = ''): Promise<Record<string, unknown>> {
+    return this.obtener(await this.registrarProgramacion(dto, actorId, accesoLocal, rol));
+  }
+
+  async proponer(dto: ProponerProgramacionesDto, rol: string) {
+    const desde = validarFechaProgramada(dto.desde);
+    const hasta = validarFechaProgramada(dto.hasta);
+    const primerDia = Date.parse(`${desde}T00:00:00Z`);
+    const ultimoDia = Date.parse(`${hasta}T00:00:00Z`);
+    const diasCalendario = (ultimoDia - primerDia) / 86_400_000 + 1;
+    if (diasCalendario < 1 || diasCalendario > 62) {
+      throw new BadRequestException('Indique un rango de fechas de hasta 62 días en orden cronológico.');
+    }
+    const fechas = [];
+    for (let dia = primerDia; dia <= ultimoDia; dia += 86_400_000) {
+      const fecha = new Date(dia);
+      if (dto.dias.includes(fecha.getUTCDay())) fechas.push(fecha.toISOString().slice(0, 10));
+    }
+    if (!fechas.length) throw new BadRequestException('El rango no incluye ninguno de los días seleccionados.');
+
+    const inicio = minutosDesdeMedianoche(dto.horaInicio);
+    const fin = minutosDesdeMedianoche(dto.horaFin);
+    const duracion = validarDuracionEstimada(dto.duracionEstimadaMinutos);
+    if (inicio + duracion > fin) throw new BadRequestException('La jornada debe tener espacio para una sustentación completa.');
+    const salas = [...new Map(dto.salas.map((sala) => {
+      const nombre = validarSalaProgramada(sala);
+      return [claveSala(nombre), nombre];
+    })).values()];
+
+    const [disponibles, limites, ocupacion] = await Promise.all([
+      this.trabajosDisponibles({ periodoId: dto.periodoId, carreraId: dto.carrerasIds.length === 1 ? dto.carrerasIds[0] : undefined }, rol),
+      this.dataSource.query(LIMITES_PROGRAMACION_SQL) as Promise<Array<{ carrera: string | null; limite: number | null }>>,
+      this.dataSource.query(CONSULTA_OCUPACION_JORNADA, [desde, hasta]) as Promise<Array<Omit<IntervaloSustentacion, 'cupo'> & { idCarrera: string | null }>>,
+    ]);
+    const cupos = new Map(limites.map(({ carrera, limite }) => [carrera, limite]));
+    const cupoDe = (carrera: string | null) => {
+      const propio = carrera ? cupos.get(carrera) : null;
+      return propio == null
+        ? { grupo: null, limite: cupos.get(null) ?? LIMITE_SIMULTANEAS_PREDETERMINADO }
+        : { grupo: carrera, limite: propio };
+    };
+    const carreras = new Set(dto.carrerasIds.map((id) => id.toLowerCase()));
+    const candidatos = disponibles.elementos
+      .filter(({ carrera }) => !carreras.size || (carrera.id !== null && carreras.has(carrera.id)))
+      .sort((a, b) => a.trabajo.titulo.localeCompare(b.trabajo.titulo, 'es') || a.idTrabajo.localeCompare(b.idTrabajo));
+    const porId = new Map(candidatos.map((trabajo) => [trabajo.idTrabajo, trabajo]));
+    const pendientes: Array<{ idTrabajo: string; motivo: string }> = [];
+    const trabajos: TrabajoPorProgramar[] = [];
+    for (const trabajo of candidatos) {
+      const politica = trabajo.politicaProgramacion;
+      if (politica?.advertencias.length || politica?.excepciones.length) {
+        pendientes.push({
+          idTrabajo: trabajo.idTrabajo,
+          motivo: `Requiere revisión en programación individual: ${[...politica.advertencias, ...politica.excepciones].join(', ')}.`,
+        });
+        continue;
+      }
+      trabajos.push({
+        idTrabajo: trabajo.idTrabajo,
+        estudiantes: trabajo.estudiantesPendientes.map(({ id }) => id),
+        docentes: trabajo.tribunal.flatMap(({ idDocente }) => idDocente ? [idDocente] : []),
+        cupo: cupoDe(trabajo.carrera.id),
+        horario: trabajo.horarioProgramacion ?? null,
+      });
+    }
+    const plan = planificarSustentaciones(
+      { fechas, inicio, fin, salas, duracion }, trabajos,
+      ocupacion.map((intervalo) => ({ ...intervalo, cupo: cupoDe(intervalo.idCarrera) })),
+    );
+    const contexto = (id: string) => {
+      const trabajo = porId.get(id)!;
+      return { titulo: trabajo.trabajo.titulo, carrera: trabajo.carrera.nombre ?? 'Sin carrera registrada', estudiantes: trabajo.estudiantesPendientes.map(({ nombre }) => nombre) };
+    };
+    return {
+      asignadas: plan.asignadas.map((fila) => ({ ...fila, ...contexto(fila.idTrabajo) })),
+      pendientes: [...pendientes, ...plan.pendientes].map((fila) => ({ ...fila, ...contexto(fila.idTrabajo) })),
+    };
+  }
+
+  async confirmarLote(dto: ConfirmarProgramacionesDto, actorId: string, accesoLocal: boolean, rol: string) {
+    const resultados = [];
+    for (const fila of dto.programaciones) {
+      try {
+        if (!fila.idEstudiantes?.length) throw new BadRequestException('La propuesta debe especificar los participantes de la sesión.');
+        const id = await this.registrarProgramacion({
+          idTrabajo: fila.idTrabajo, idEstudiantes: fila.idEstudiantes, fechaProgramada: fila.fechaProgramada,
+          horaProgramada: fila.horaProgramada, sala: fila.sala, duracionEstimadaMinutos: fila.duracionEstimadaMinutos,
+        }, actorId, accesoLocal, rol);
+        resultados.push({ idTrabajo: fila.idTrabajo, id });
+      } catch (error) {
+        if (!(error instanceof HttpException) || error.getStatus() >= 500) {
+          this.logger.error('Error al guardar una fila de programación masiva.', error instanceof Error ? error.stack : undefined);
+          resultados.push({ idTrabajo: fila.idTrabajo, error: 'No se pudo confirmar el guardado. Actualice el cronograma antes de reintentar.' });
+        } else {
+          resultados.push({ idTrabajo: fila.idTrabajo, error: error.message });
+        }
+      }
+    }
+    return { resultados };
+  }
+
+  private async registrarProgramacion(dto: CrearProgramacionDto, actorId: string, accesoLocal: boolean, rol: string): Promise<string> {
     await this.exigirTrabajoEnAlcance(dto.idTrabajo);
     const fecha = validarFechaProgramada(dto.fechaProgramada);
     const hora = validarHoraProgramada(dto.horaProgramada);
@@ -328,7 +436,7 @@ export class ProgramacionesSustentacionService {
     );
 
     try {
-      const id = await this.dataSource.transaction('READ COMMITTED', async (manager) => {
+      return await this.dataSource.transaction('READ COMMITTED', async (manager) => {
         await establecerActorAuditoria(manager, actorId);
         const cuentas = accesoLocal ? [] : await manager.query(`
           SELECT "id" FROM gen.usuario
@@ -376,7 +484,7 @@ export class ProgramacionesSustentacionService {
           throw new ConflictException('La sustentación requiere dos evaluaciones escritas cerradas del tribunal asignado.');
         }
 
-        await this.exigirHorarioDisponible(manager, fecha, hora, sala, duracionEstimadaMinutos, dto.idTrabajo);
+        await this.exigirHorarioDisponible(manager, fecha, hora, sala, duracionEstimadaMinutos, dto.idTrabajo, undefined, participantes);
         const [creada] = await manager.query(`
           INSERT INTO s4.programaciones_sustentacion (
             id_proceso_evaluacion, fecha_programada, hora_programada, hora_fin_programada, sala,
@@ -398,7 +506,6 @@ export class ProgramacionesSustentacionService {
         }
         return creada.id;
       });
-      return this.obtener(id);
     } catch (error) {
       this.traducirConflictoUnico(error);
       throw error;
@@ -575,6 +682,7 @@ export class ProgramacionesSustentacionService {
     duracionEstimadaMinutos: number,
     idTrabajo?: string,
     excluirId?: string,
+    participantes?: string[],
   ): Promise<void> {
     this.exigirFinMismoDia(hora, duracionEstimadaMinutos);
     // El cupo y la política publicada se comprueban después de adquirir los bloqueos.
@@ -586,6 +694,13 @@ export class ProgramacionesSustentacionService {
 
     const conflicto = await this.conflictoHorario(manager, fecha, hora, sala, duracionEstimadaMinutos, idTrabajo, excluirId);
     if (conflicto) throw new ConflictException(conflicto.mensaje);
+    if (idTrabajo) {
+      const [personas] = await manager.query(CONSULTA_CRUCE_PERSONAS, [
+        fecha, hora, duracionEstimadaMinutos, idTrabajo, excluirId ?? null, participantes ?? null,
+      ]) as Array<{ tribunal: boolean; estudiante: boolean }>;
+      if (personas?.tribunal) throw new ConflictException('Un miembro del tribunal tiene otra sustentación en ese horario.');
+      if (personas?.estudiante) throw new ConflictException('Un estudiante tiene otra sustentación en ese horario.');
+    }
   }
 
   private async conflictoHorario(

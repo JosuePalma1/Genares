@@ -92,7 +92,6 @@ export function PaginaMisEvaluacionesApi() {
     <div className="evaluaciones-api-page">
       <EncabezadoPagina
         title="Mis evaluaciones"
-        breadcrumbs={['Gestión académica', 'Mis evaluaciones']}
       />
       <section className="evaluaciones-api-card evaluaciones-api-filtros" aria-label="Buscar evaluaciones">
         <div className="field">

@@ -1,12 +1,15 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { Ban, CalendarDays, Clock3, FilePlus2, MapPin, Pencil, Printer, RefreshCw, Search, UsersRound } from 'lucide-react';
 import { DialogoGenares as Swal } from '../components/dialogos';
-import { AlertaInstitucional, EncabezadoPagina, InsigniaEstadoRegistro } from '../components/interfaz';
+import { AlertaInstitucional, EncabezadoPagina, EnlaceConsulta } from '../components/interfaz';
 import { Paginador } from '../components/Paginador';
 import { ModalFormularioCatalogo } from '../components/ModalFormularioCatalogo';
+import { ModalProgramacionMasiva } from '../components/ModalProgramacionMasiva';
 import { fechaHoyInstitucional, HORARIO_PROGRAMACION_PREDETERMINADO, rangoRapidoCronograma } from '../../domain/horarioProgramacion';
 import { codigoVisibleTrabajo, referenciaTrabajo } from '../../domain/etiquetasAcademicas';
+import { usarConfirmacionCierre } from '../../domain/cambiosSinGuardar';
+import { esUuidPostgres } from '../../infrastructure/repositories/uuidPostgres';
 import {
   actualizarProgramacionApi,
   capacidadesProgramacionesApi,
@@ -28,7 +31,18 @@ const FILTROS_DE_FECHA = [
   { valor: 'MANANA', etiqueta: 'Mañana' },
   { valor: 'SEMANA', etiqueta: 'Esta semana' },
 ];
+const ESTADOS_FILTRO = new Set(['PROXIMA', 'EN_CURSO_O_PENDIENTE', 'CANCELADA']);
+const FORMATO_FECHA = /^\d{4}-\d{2}-\d{2}$/;
 const MAXIMO_RESULTADOS_TRABAJO = 8;
+const REQUISITOS_INICIALES = { confirmarAdvertencia: false, motivoExcepcion: '' };
+const nuevoFormulario = () => ({ fechaProgramada: fechaHoyInstitucional(), horaProgramada: '10:00', sala: '', duracionEstimadaMinutos: 60, motivo: '' });
+const hayAlertaModal = () => Swal.isVisible() && Swal.getPopup()?.classList.contains('swal2-modal');
+
+function avisarDisponibilidad(titulo, mensaje) {
+  if (hayAlertaModal()) return;
+  void Swal.fire({ icon: 'warning', title: titulo, text: mensaje, toast: true, position: 'top-end',
+    timer: 5500, timerProgressBar: true, showConfirmButton: false, showCloseButton: true });
+}
 
 const textoBusquedaTrabajo = (texto) => texto.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase('es').trim();
 
@@ -90,31 +104,57 @@ export default function PaginaCronograma() {
   const trabajoIdUrl = parametrosUrl.get('trabajoId') || '';
   const buscarUrl = parametrosUrl.get('buscar') || '';
   const nuevaUrl = parametrosUrl.get('nueva') === '1';
-
-  const [estado, establecerEstado] = useState('');
-  const [carreraId, establecerCarreraId] = useState('');
+  const estadoUrl = parametrosUrl.get('estado');
+  const estado = ESTADOS_FILTRO.has(estadoUrl) ? estadoUrl : '';
+  const carreraUrl = parametrosUrl.get('carreraId') || '';
+  const carreraId = esUuidPostgres(carreraUrl) ? carreraUrl : '';
+  const periodoUrl = parametrosUrl.get('periodoId') || '';
   // null: el servidor aplica el periodo activo; TODOS: todos los periodos.
-  const [periodoId, establecerPeriodoId] = useState(null);
+  const periodoId = periodoUrl === TODOS_LOS_PERIODOS || esUuidPostgres(periodoUrl) ? periodoUrl : null;
   const [periodoAplicado, establecerPeriodoAplicado] = useState(undefined);
-  const [pagina, establecerPagina] = useState(1);
+  const paginaUrl = Number(parametrosUrl.get('pagina'));
+  const pagina = Number.isSafeInteger(paginaUrl) && paginaUrl > 0 ? paginaUrl : 1;
   const [paginacion, establecerPaginacion] = useState(null);
   const consultaActual = useRef(0);
   const [buscar, establecerBuscar] = useState(buscarUrl);
-  const [buscarServidor, establecerBuscarServidor] = useState(buscarUrl);
-  const [rango, establecerRango] = useState({ tipo: '' });
-  const [orden, establecerOrden] = useState('ASC');
+  const buscarServidor = buscarUrl;
+  const rangoUrl = parametrosUrl.get('rango');
+  const tipoRango = FILTROS_DE_FECHA.some(({ valor }) => valor === rangoUrl) ? rangoUrl : '';
+  const desdeUrl = parametrosUrl.get('desde') || '';
+  const hastaUrl = parametrosUrl.get('hasta') || '';
+  const rango = tipoRango && FORMATO_FECHA.test(desdeUrl) && FORMATO_FECHA.test(hastaUrl) && desdeUrl <= hastaUrl
+    ? { tipo: tipoRango, desde: desdeUrl, hasta: hastaUrl }
+    : { tipo: tipoRango, ...rangoRapidoCronograma(tipoRango) };
+  const orden = parametrosUrl.get('orden') === 'DESC' ? 'DESC' : 'ASC';
+  const parametrosListado = useRef(parametrosUrl);
+  useLayoutEffect(() => {
+    parametrosListado.current = parametrosUrl;
+  }, [parametrosUrl]);
+  const cambiarParametrosListado = useCallback((valores) => {
+    const nuevos = new URLSearchParams(parametrosListado.current);
+    for (const [clave, valor] of Object.entries(valores)) {
+      if (valor) nuevos.set(clave, valor);
+      else nuevos.delete(clave);
+    }
+    parametrosListado.current = nuevos;
+    establecerParametrosUrl(nuevos, { replace: true });
+  }, [establecerParametrosUrl]);
   const [elementos, establecerElementos] = useState([]);
   const [catalogos, establecerCatalogos] = useState(FILTROS_VACIOS);
   const [capacidad, establecerCapacidad] = useState(null);
   const [cargando, establecerCargando] = useState(true);
   const [errorCarga, establecerErrorCarga] = useState(null);
   const [mostrarFormulario, establecerMostrarFormulario] = useState(Boolean(trabajoIdUrl || nuevaUrl));
+  const [mostrarPropuesta, establecerMostrarPropuesta] = useState(false);
   const [trabajosDisponibles, establecerTrabajosDisponibles] = useState([]);
   const [buscarTrabajo, establecerBuscarTrabajo] = useState('');
   const [cargandoTrabajos, establecerCargandoTrabajos] = useState(false);
+  const [errorTrabajos, establecerErrorTrabajos] = useState('');
   const [idTrabajo, establecerIdTrabajo] = useState(trabajoIdUrl);
   const [idEdicion, establecerIdEdicion] = useState(null);
-  const [formulario, establecerFormulario] = useState(() => ({ fechaProgramada: fechaHoyInstitucional(), horaProgramada: '10:00', sala: '', duracionEstimadaMinutos: 60, motivo: '' }));
+  const [formulario, establecerFormulario] = useState(nuevoFormulario);
+  const formularioInicial = useRef({ valores: formulario, idTrabajo: trabajoIdUrl });
+  const [requisitos, establecerRequisitos] = useState(REQUISITOS_INICIALES);
   // RN-28: estudiantes de la sesión nueva; por defecto, todos los que aún no tienen programación.
   const [participantes, establecerParticipantes] = useState([]);
   const [guardando, establecerGuardando] = useState(false);
@@ -164,6 +204,11 @@ export default function PaginaCronograma() {
   const salaOcupada = horarioOcupado && resultadoSala.motivo !== 'LIMITE_SIMULTANEAS';
   const pendientesSeleccionado = trabajoSeleccionado?.estudiantesPendientes ?? [];
   const idsPendientesSeleccionado = pendientesSeleccionado.map(({ id }) => id).join(',');
+  const tieneCambiosFormulario = idTrabajo !== formularioInicial.current.idTrabajo
+    || Object.entries(formularioInicial.current.valores).some(([campo, valor]) => String(formulario[campo]) !== String(valor))
+    || Boolean(idsPendientesSeleccionado && participantes.join(',') !== idsPendientesSeleccionado)
+    || requisitos.confirmarAdvertencia || Boolean(requisitos.motivoExcepcion);
+  const solicitarCierreFormulario = usarConfirmacionCierre(tieneCambiosFormulario, cerrarFormulario);
   const hayFiltros = Boolean(buscar || carreraId || periodoId || estado || rango.tipo || orden !== 'ASC');
 
   useEffect(() => {
@@ -187,13 +232,11 @@ export default function PaginaCronograma() {
         const titulo = motivo === 'LIMITE_SIMULTANEAS' ? 'Límite de sustentaciones alcanzado' : 'Sala ocupada';
         const mensaje = resultado.mensaje ?? 'Otra sustentación coincide con ese horario. Cambie la sala, la hora o la duración.';
         establecerDisponibilidadSala({ consulta: consultaSala, disponible, motivo, titulo, mensaje });
-        void Swal.fire({ icon: 'warning', title: titulo, text: mensaje, toast: true, position: 'top-end',
-          timer: 5500, timerProgressBar: true, showConfirmButton: false, showCloseButton: true });
+        avisarDisponibilidad(titulo, mensaje);
       } catch (error) {
         if (signal.aborted) return;
         establecerDisponibilidadSala({ consulta: consultaSala, error: error.message });
-        void Swal.fire({ icon: 'warning', title: 'Disponibilidad sin confirmar', text: error.message,
-          toast: true, position: 'top-end', timer: 5500, showConfirmButton: false, showCloseButton: true });
+        avisarDisponibilidad('Disponibilidad sin confirmar', error.message);
       }
     }, 300);
     return () => {
@@ -206,6 +249,10 @@ export default function PaginaCronograma() {
     establecerParticipantes(idsPendientesSeleccionado ? idsPendientesSeleccionado.split(',') : []);
   }, [idTrabajo, idsPendientesSeleccionado]);
 
+  useEffect(() => {
+    establecerRequisitos(REQUISITOS_INICIALES);
+  }, [idTrabajo]);
+
   function alternarParticipante(id) {
     establecerParticipantes((actuales) => (actuales.includes(id)
       ? actuales.filter((actual) => actual !== id)
@@ -213,28 +260,20 @@ export default function PaginaCronograma() {
   }
 
   useEffect(() => {
-    const tid = parametrosUrl.get('trabajoId');
-    const nva = parametrosUrl.get('nueva') === '1';
-    const bsc = parametrosUrl.get('buscar');
-    if (tid) {
-      establecerIdTrabajo(tid);
-      establecerMostrarFormulario(true);
-    } else if (nva) {
-      establecerMostrarFormulario(true);
+    if (trabajoIdUrl) {
+      formularioInicial.current.idTrabajo = trabajoIdUrl;
+      establecerIdTrabajo(trabajoIdUrl);
     }
-    if (bsc !== null) {
-      establecerBuscar(bsc);
-      establecerBuscarServidor(bsc);
-    }
-  }, [parametrosUrl]);
+    if (trabajoIdUrl || nuevaUrl) establecerMostrarFormulario(true);
+  }, [trabajoIdUrl, nuevaUrl]);
+
+  useEffect(() => establecerBuscar(buscarUrl), [buscarUrl]);
 
   useEffect(() => {
-    const temporizador = window.setTimeout(() => {
-      establecerBuscarServidor(buscar.trim());
-      establecerPagina(1);
-    }, 250);
+    if (buscar.trim() === buscarUrl) return undefined;
+    const temporizador = window.setTimeout(() => cambiarParametrosListado({ buscar: buscar.trim(), pagina: null }), 250);
     return () => window.clearTimeout(temporizador);
-  }, [buscar]);
+  }, [buscar, buscarUrl, cambiarParametrosListado]);
 
   async function cargarListado() {
     // Solo se aplica la respuesta de la última consulta, aunque lleguen fuera de orden.
@@ -276,6 +315,7 @@ export default function PaginaCronograma() {
     const controlador = new AbortController();
     const { signal } = controlador;
     establecerCargandoTrabajos(true);
+    establecerErrorTrabajos('');
     establecerTrabajosDisponibles([]);
     listarTrabajosDisponiblesApi(filtrosCandidatos, { signal })
       .then((respuesta) => {
@@ -284,7 +324,8 @@ export default function PaginaCronograma() {
       })
       .catch(async (error) => {
         if (signal.aborted) return;
-        await Swal.fire({ icon: 'error', title: 'No se pudieron cargar los trabajos', text: error.message });
+        establecerErrorTrabajos(error.message);
+        if (!hayAlertaModal()) await Swal.fire({ icon: 'error', title: 'No se pudieron cargar los trabajos', text: error.message });
       })
       .finally(() => { if (!signal.aborted) establecerCargandoTrabajos(false); });
     return () => controlador.abort();
@@ -297,23 +338,27 @@ export default function PaginaCronograma() {
   }, []);
 
   function abrirNuevaProgramacion() {
+    const valores = nuevoFormulario();
+    formularioInicial.current = { valores, idTrabajo: '' };
     establecerIdEdicion(null);
     establecerIdTrabajo('');
     establecerBuscarTrabajo('');
-    establecerFormulario({ fechaProgramada: fechaHoyInstitucional(), horaProgramada: '10:00', sala: '', duracionEstimadaMinutos: 60, motivo: '' });
+    establecerFormulario(valores);
     establecerMostrarFormulario(true);
   }
 
   function abrirEdicion(programacion) {
     establecerIdEdicion(programacion.id);
     establecerIdTrabajo(programacion.idTrabajo);
-    establecerFormulario({
+    const valores = {
       fechaProgramada: programacion.fechaProgramada,
       horaProgramada: programacion.horaProgramada,
       sala: programacion.sala,
       duracionEstimadaMinutos: programacion.duracionEstimadaMinutos,
       motivo: '',
-    });
+    };
+    formularioInicial.current = { valores, idTrabajo: programacion.idTrabajo };
+    establecerFormulario(valores);
     establecerMostrarFormulario(true);
   }
 
@@ -322,6 +367,10 @@ export default function PaginaCronograma() {
     establecerIdEdicion(null);
     establecerIdTrabajo('');
     establecerBuscarTrabajo('');
+    establecerRequisitos(REQUISITOS_INICIALES);
+    const valores = nuevoFormulario();
+    formularioInicial.current = { valores, idTrabajo: '' };
+    establecerFormulario(valores);
     if (trabajoIdUrl || nuevaUrl) {
       const parametros = new URLSearchParams(parametrosUrl);
       parametros.delete('trabajoId');
@@ -331,23 +380,14 @@ export default function PaginaCronograma() {
   }
 
   function cambiarRango(tipo) {
-    establecerRango({ tipo, ...rangoRapidoCronograma(tipo) });
-    establecerPagina(1);
+    const fechas = rangoRapidoCronograma(tipo);
+    cambiarParametrosListado({ rango: tipo, desde: fechas.desde, hasta: fechas.hasta, pagina: null });
   }
 
   function borrarFiltros() {
     establecerBuscar('');
-    establecerBuscarServidor('');
-    establecerCarreraId('');
-    establecerPeriodoId(null);
-    establecerEstado('');
-    establecerOrden('ASC');
-    cambiarRango('');
-    if (parametrosUrl.has('buscar')) {
-      const parametros = new URLSearchParams(parametrosUrl);
-      parametros.delete('buscar');
-      establecerParametrosUrl(parametros, { replace: true });
-    }
+    cambiarParametrosListado({ buscar: null, carreraId: null, periodoId: null, estado: null, orden: null,
+      rango: null, desde: null, hasta: null, pagina: null });
   }
 
   function avisarCampoInvalido(evento) {
@@ -360,7 +400,6 @@ export default function PaginaCronograma() {
 
   async function guardar(evento) {
     evento.preventDefault();
-    const campos = new FormData(evento.currentTarget);
     if (!puedeEditar || guardando || comprobandoSala || horarioOcupado) return;
     if (!formulario.fechaProgramada || !formulario.horaProgramada || !formulario.sala.trim() || (!idEdicion && !trabajoSeleccionado)
       || !Number.isInteger(Number(formulario.duracionEstimadaMinutos))
@@ -395,8 +434,8 @@ export default function PaginaCronograma() {
           idTrabajo,
           ...datosSesion,
           duracionEstimadaMinutos: Number(formulario.duracionEstimadaMinutos),
-          confirmarAdvertencia: campos.has('confirmarAdvertencia'),
-          motivoExcepcion: campos.get('motivoExcepcion') || undefined,
+          confirmarAdvertencia: requisitos.confirmarAdvertencia,
+          motivoExcepcion: requisitos.motivoExcepcion || undefined,
           ...(trabajoSeleccionado ? { idEstudiantes: participantes } : {}),
         });
       }
@@ -462,10 +501,8 @@ export default function PaginaCronograma() {
     <div className="cronograma-page">
       <div className="cronograma-screen-only">
         <EncabezadoPagina
-          eyebrow="Agenda académica"
           title="Cronograma de sustentaciones"
           description="Organice, consulte e imprima las sustentaciones programadas."
-          breadcrumbs={['Inicio', 'Seguimiento', 'Cronograma']}
           actions={(
             <div className="cronograma-header-actions">
               <button className="button button-outline" type="button" onClick={() => void cargarListado()} disabled={cargando}>
@@ -474,11 +511,14 @@ export default function PaginaCronograma() {
               <button className="button button-outline" type="button" onClick={() => void imprimir()} disabled={cargando || elementos.length === 0}>
                 <Printer size={17} aria-hidden="true" /> Imprimir / guardar PDF
               </button>
-              {puedeEditar && (
+              {puedeEditar && <>
+                <button className="button button-outline" type="button" onClick={() => establecerMostrarPropuesta(true)}>
+                  <CalendarDays size={17} aria-hidden="true" /> Programación masiva
+                </button>
                 <button className="button button-primary" type="button" onClick={abrirNuevaProgramacion}>
                   <FilePlus2 size={17} aria-hidden="true" /> Nueva programación
                 </button>
-              )}
+              </>}
             </div>
           )}
         />
@@ -496,12 +536,17 @@ export default function PaginaCronograma() {
           </AlertaInstitucional>
         )}
 
+        {mostrarPropuesta && puedeEditar && (
+          <ModalProgramacionMasiva catalogos={catalogos} carreraId={carreraId} periodoId={periodoEfectivoCronograma(periodoId, periodoAplicado)}
+            alCerrar={() => establecerMostrarPropuesta(false)} alGuardar={cargarListado} />
+        )}
+
         <ModalFormularioCatalogo
           abierto={mostrarFormulario && puedeEditar}
           className="cronograma-modal"
           etiquetaSeccion={null}
           titulo={idEdicion ? 'Editar sustentación' : 'Agregar una sustentación'}
-          alCerrar={cerrarFormulario}
+          alCerrar={solicitarCierreFormulario}
           alEnviar={guardar}
           alInvalidar={avisarCampoInvalido}
           guardando={guardando}
@@ -524,7 +569,9 @@ export default function PaginaCronograma() {
               <input id="cronograma-buscar-trabajo" ref={buscadorTrabajoRef} data-enfoque-inicial type="search"
                 value={buscarTrabajo} onChange={(evento) => establecerBuscarTrabajo(evento.target.value)}
                 placeholder="Código, título, carrera o estudiante" />
-              {cargandoTrabajos ? <small role="status">Cargando trabajos…</small> : <>
+              {cargandoTrabajos ? <small role="status">Cargando trabajos…</small> : errorTrabajos ? (
+                <small role="alert">{errorTrabajos}</small>
+              ) : <>
                 {candidatosEncontrados.length > 0 && (
                   <ul className="cronograma-trabajos-encontrados" aria-label="Trabajos habilitados">
                     {candidatosEncontrados.slice(0, MAXIMO_RESULTADOS_TRABAJO).map((trabajo) => (
@@ -548,11 +595,13 @@ export default function PaginaCronograma() {
           {!idEdicion && trabajoSeleccionado?.politicaProgramacion && (
             <div key={idTrabajo}>
               {trabajoSeleccionado.politicaProgramacion.advertencias.length > 0 && (
-                <label className="cronograma-participante"><input type="checkbox" name="confirmarAdvertencia" required /> Confirmo que deseo programar con estos requisitos pendientes: {trabajoSeleccionado.politicaProgramacion.advertencias.join(', ')}</label>
+                <label className="cronograma-participante"><input type="checkbox" name="confirmarAdvertencia" required
+                  checked={requisitos.confirmarAdvertencia} onChange={(e) => establecerRequisitos({ ...requisitos, confirmarAdvertencia: e.target.checked })} /> Confirmo que deseo programar con estos requisitos pendientes: {trabajoSeleccionado.politicaProgramacion.advertencias.join(', ')}</label>
               )}
               {trabajoSeleccionado.politicaProgramacion.excepciones.length > 0 && (
                 <label className="field">Motivo de excepción para {trabajoSeleccionado.politicaProgramacion.excepciones.join(', ')}
-                  <textarea name="motivoExcepcion" required maxLength={1000} className="input" />
+                  <textarea name="motivoExcepcion" required maxLength={1000} className="input" value={requisitos.motivoExcepcion}
+                    onChange={(e) => establecerRequisitos({ ...requisitos, motivoExcepcion: e.target.value })} />
                 </label>
               )}
             </div>
@@ -659,19 +708,19 @@ export default function PaginaCronograma() {
               <span className="cronograma-search-input"><Search size={17} aria-hidden="true" /><input id="cronograma-buscar" className="input" value={buscar} onChange={(evento) => establecerBuscar(evento.target.value)} /></span>
             </label>
             <label className="field" htmlFor="cronograma-carrera"><span>Carrera</span>
-              <select id="cronograma-carrera" className="input" value={carreraId} onChange={(evento) => { establecerCarreraId(evento.target.value); establecerPagina(1); }}>
+              <select id="cronograma-carrera" className="input" value={carreraId} onChange={(evento) => cambiarParametrosListado({ carreraId: evento.target.value, pagina: null })}>
                 <option value="">Todas las carreras</option>
                 {catalogos.carreras.map((carrera) => <option key={carrera.id} value={carrera.id}>{carrera.nombre}</option>)}
               </select>
             </label>
             <label className="field" htmlFor="cronograma-periodo"><span>Período</span>
-              <select id="cronograma-periodo" className="input" value={periodoId ?? (periodoAplicado || TODOS_LOS_PERIODOS)} onChange={(evento) => { establecerPeriodoId(evento.target.value); establecerPagina(1); }}>
+              <select id="cronograma-periodo" className="input" value={periodoId ?? (periodoAplicado || TODOS_LOS_PERIODOS)} onChange={(evento) => cambiarParametrosListado({ periodoId: evento.target.value, pagina: null })}>
                 <option value={TODOS_LOS_PERIODOS}>Todos los períodos</option>
                 {catalogos.periodos.map((periodo) => <option key={periodo.id} value={periodo.id}>{periodo.activo ? `${periodo.codigo} (actual)` : periodo.codigo}</option>)}
               </select>
             </label>
             <label className="field" htmlFor="cronograma-estado"><span>Estado</span>
-              <select id="cronograma-estado" className="input" value={estado} onChange={(evento) => { establecerEstado(evento.target.value); establecerPagina(1); }}>
+              <select id="cronograma-estado" className="input" value={estado} onChange={(evento) => cambiarParametrosListado({ estado: evento.target.value, pagina: null })}>
                 <option value="">Todos los estados</option>
                 <option value="PROXIMA">Programadas</option>
                 <option value="EN_CURSO_O_PENDIENTE">En curso o pendientes</option>
@@ -689,10 +738,7 @@ export default function PaginaCronograma() {
             </div>
             <label className="cronograma-order" htmlFor="cronograma-orden">
               Orden por fecha y hora
-              <select id="cronograma-orden" className="input" value={orden} onChange={(evento) => {
-                establecerOrden(evento.target.value);
-                establecerPagina(1);
-              }}>
+              <select id="cronograma-orden" className="input" value={orden} onChange={(evento) => cambiarParametrosListado({ orden: evento.target.value === 'DESC' ? 'DESC' : null, pagina: null })}>
                 <option value="ASC">Ascendente</option>
                 <option value="DESC">Descendente</option>
               </select>
@@ -705,29 +751,28 @@ export default function PaginaCronograma() {
             <div className="cronograma-empty"><CalendarDays size={30} aria-hidden="true" /><h3>No hay sustentaciones para estos filtros</h3><p>Pruebe otro período, carrera o estado, o agregue un trabajo elegible.</p></div>
           ) : null}
           {elementos.length > 0 ? (
-            <div className="cronograma-table-wrap" role="region" aria-label="Tabla de sustentaciones programadas" tabIndex="0">
-              <table className="cronograma-table">
+            <div className="cronograma-table-wrap">
+              <table className="cronograma-table" role="table">
                 <caption className="sr-only">Sustentaciones programadas y acciones disponibles</caption>
-                <thead><tr><th>Fecha</th><th>Horario estimado</th><th>Estudiante(s)</th><th>Trabajo</th><th>Tribunal</th><th>Sala</th><th>Estado</th><th>Acciones</th></tr></thead>
-                <tbody>
+                <thead role="rowgroup"><tr role="row"><th scope="col">Fecha</th><th scope="col">Horario estimado</th><th scope="col">Estudiante(s)</th><th scope="col">Trabajo</th><th scope="col">Tribunal</th><th scope="col">Sala</th><th scope="col">Estado</th><th scope="col">Acciones</th></tr></thead>
+                <tbody role="rowgroup">
                   {elementos.map((elemento) => (
-                    <tr key={elemento.id}>
-                      <td data-label="Fecha">{mostrarFecha(elemento.fechaProgramada)}</td>
-                      <td data-label="Horario estimado"><strong>{rangoEstimado(elemento.fechaProgramada, elemento.horaProgramada, elemento.duracionEstimadaMinutos)}</strong><small>{elemento.duracionEstimadaMinutos} min estimados</small></td>
-                      <td data-label="Estudiante(s)">{personaLista(elemento.estudiantes)}</td>
-                      <td data-label="Trabajo"><Link className="cronograma-work-link" to={`/trabajos/${elemento.idTrabajo}`}>{referenciaTrabajo(elemento.trabajo)}</Link><small>{elemento.carrera.nombre} · {elemento.periodo.codigo}</small></td>
-                      <td data-label="Tribunal">{elemento.tribunal.length ? elemento.tribunal.map((miembro) => <span className="cronograma-persona" key={miembro.id}><UsersRound size={14} /> {miembro.posicion}. {nombre(miembro)}</span>) : 'Sin tribunal confirmado'}</td>
-                      <td data-label="Sala">{elemento.sala}</td>
-                      <td data-label="Estado">
-                        <InsigniaEstadoRegistro estadoRegistro={elemento.estadoRegistro} />
+                    <tr key={elemento.id} role="row">
+                      <td role="cell" data-label="Fecha">{mostrarFecha(elemento.fechaProgramada)}</td>
+                      <td role="cell" data-label="Horario estimado"><strong>{rangoEstimado(elemento.fechaProgramada, elemento.horaProgramada, elemento.duracionEstimadaMinutos)}</strong><small>{elemento.duracionEstimadaMinutos} min estimados</small></td>
+                      <td role="cell" data-label="Estudiante(s)">{personaLista(elemento.estudiantes)}</td>
+                      <td role="cell" data-label="Trabajo"><EnlaceConsulta className="cronograma-work-link" to={`/trabajos/${elemento.idTrabajo}`} vistaIndependiente>{referenciaTrabajo(elemento.trabajo)}</EnlaceConsulta><small>{elemento.carrera.nombre} · {elemento.periodo.codigo}</small></td>
+                      <td role="cell" data-label="Tribunal">{elemento.tribunal.length ? elemento.tribunal.map((miembro) => <span className="cronograma-persona" key={miembro.id}><UsersRound size={14} /> {miembro.posicion}. {nombre(miembro)}</span>) : 'Sin tribunal confirmado'}</td>
+                      <td role="cell" data-label="Sala">{elemento.sala}</td>
+                      <td role="cell" data-label="Estado">
                         <span className={`cronograma-status cronograma-status-${(elemento.estadoCronograma ?? elemento.estado).toLowerCase()}`}>
                           {etiquetaEstado(elemento.estadoCronograma ?? elemento.estado)}
                         </span>
                       </td>
-                      <td data-label="Acciones"><div className="cronograma-row-actions">
+                      <td role="cell" data-label="Acciones"><div className="cronograma-row-actions">
                         {elemento.estado === 'PROGRAMADA' && puedeEditar && <>
-                          <button className="button button-outline cronograma-edit-button" type="button" onClick={() => abrirEdicion(elemento)}><Pencil size={15} aria-hidden="true" /> Editar</button>
-                          <button className="button button-outline cronograma-edit-button" type="button" disabled={actualizandoEstadoId === elemento.id} onClick={() => void cancelarProgramacion(elemento)}><Ban size={15} aria-hidden="true" /> Cancelar</button>
+                          <button className="button button-outline cronograma-action-button" type="button" aria-label="Editar programación" title="Editar programación" onClick={() => abrirEdicion(elemento)}><Pencil size={17} aria-hidden="true" /></button>
+                          <button className="button button-outline cronograma-action-button" type="button" aria-label="Cancelar programación" title="Cancelar programación" disabled={actualizandoEstadoId === elemento.id} onClick={() => void cancelarProgramacion(elemento)}><Ban size={17} aria-hidden="true" /></button>
                         </>}
                         {(!puedeEditar || elemento.estado !== 'PROGRAMADA') && <span className="cronograma-readonly">Solo consulta</span>}
                       </div></td>
@@ -737,7 +782,8 @@ export default function PaginaCronograma() {
               </table>
             </div>
           ) : null}
-          {!errorCarga && <Paginador paginacion={paginacion} alCambiar={establecerPagina} deshabilitado={cargando} etiqueta="Páginas del cronograma" />}
+          {!errorCarga && <Paginador paginacion={paginacion} alCambiar={(nuevaPagina) => cambiarParametrosListado({ pagina: nuevaPagina > 1 ? nuevaPagina : null })}
+            deshabilitado={cargando} etiqueta="Páginas del cronograma" />}
         </section>
       </div>
 
