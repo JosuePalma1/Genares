@@ -26,10 +26,17 @@ En una base existente, ejecuta además estos scripts en pgAdmin como propietario
 2. [excepciones-programacion.sql](../../../backend/fixtures/excepciones-programacion.sql)
 3. [reemplazos-correcciones.sql](../../../backend/fixtures/reemplazos-correcciones.sql)
 4. [oral-sin-sustentacion.sql](../../../backend/fixtures/oral-sin-sustentacion.sql), después de instalar el vínculo de evaluaciones orales con el cronograma.
+5. [s4-horario-programacion.sql](../../../backend/fixtures/s4-horario-programacion.sql), para publicar los límites de fecha y hora del Cronograma.
 
 Cada proceso conserva la versión de flujo, el umbral y el redondeo asignados. La publicación puede limitarse por carrera, modalidad y período. Los permisos por rol se aplican a las siguientes peticiones de la demo dentro del ámbito del usuario. En **Solicitudes**, quien puede autorizar correcciones puede consultar resultados reprobados y registrar la continuidad individual en un período posterior. El registro de continuidad conserva la nota y el umbral del intento.
 
 Si el rol `genares` aún no tiene los permisos del MER, ejecuta manualmente `backend/fixtures/permisos-consulta-mer.sql` y `backend/fixtures/permisos-operacion-s4.sql` desde pgAdmin como `postgres`, conectado a `genares_integrado_dev`. Estos scripts aplican permisos e inicializan el valor local de nota mínima; no alteran las tablas académicas de S1, S2 o S3.
+
+## Persistencia de revisiones de cohortes
+
+En una base existente, el propietario del esquema S4 debe ejecutar [revisiones-cohortes.sql](../../../backend/src/modules/s4-calificaciones/seguimiento/revisiones-cohortes.sql) en `genares_integrado_dev`. El script crea la tabla de revisiones y concede al rol `genares` permisos de consulta e inserción. Después, reinicia el backend para habilitar la API de revisiones del reporte.
+
+La decisión se recupera al cargar un Excel que contenga una coincidencia única de cédula y período de ingreso. Si falta la tabla o la API no responde, el reporte conserva la consulta del archivo e indica que el guardado y la recuperación están pendientes.
 
 ## Iniciar ambos servicios
 

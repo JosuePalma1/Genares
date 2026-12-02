@@ -10,6 +10,12 @@ export function hayCambiosSinGuardar() {
 
 export async function confirmarDescarteCambiosConDialogo() {
   if (!hayCambiosSinGuardar()) return true;
+  if (!(await pedirConfirmacionDescarte())) return false;
+  descartarCambiosRegistrados();
+  return true;
+}
+
+async function pedirConfirmacionDescarte(focusCancel = false) {
   const respuesta = await Swal.fire({
     icon: 'warning',
     title: 'Hay cambios sin guardar',
@@ -18,10 +24,26 @@ export async function confirmarDescarteCambiosConDialogo() {
     confirmButtonText: 'Descartar cambios',
     cancelButtonText: 'Seguir editando',
     reverseButtons: true,
+    focusCancel,
   });
-  if (!respuesta.isConfirmed) return false;
-  descartarCambiosRegistrados();
-  return true;
+  return respuesta.isConfirmed;
+}
+
+export function usarConfirmacionCierre(tieneCambios, alCerrar) {
+  const confirmando = useRef(false);
+  return async () => {
+    if (confirmando.current) return;
+    if (!tieneCambios) {
+      alCerrar();
+      return;
+    }
+    confirmando.current = true;
+    try {
+      if (await pedirConfirmacionDescarte(true)) alCerrar();
+    } finally {
+      confirmando.current = false;
+    }
+  };
 }
 
 export function confirmarDescarteCambios() {

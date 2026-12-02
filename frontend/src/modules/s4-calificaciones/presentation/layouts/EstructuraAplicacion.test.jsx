@@ -35,11 +35,11 @@ describe('barra lateral de Genares', () => {
     for (const { to } of enlaces) expect(rutas).toContain(`path="${to}"`);
   });
 
-  it('agrupa modalidades y versiones dentro de Rúbricas, y Coordinación y Secretaría dentro de Seguimiento', () => {
+  it('agrupa modalidades y versiones dentro de Rúbricas, y Cohortes dentro de Seguimiento', () => {
     const hijos = (clave) => NAVEGACION.flatMap((grupo) => grupo.elementos)
       .find((elemento) => elemento.clave === clave).hijos.map((hijo) => hijo.etiqueta);
     expect(hijos('rubricas')).toEqual(['Rúbricas y versiones', 'Modalidades', 'Carreras (consulta)']);
-    expect(hijos('seguimiento')).toEqual(['Coordinación', 'Secretaría', 'Finalización del trabajo']);
+    expect(hijos('seguimiento')).toEqual(['Coordinación', 'Secretaría', 'Cohortes de TI', 'Finalización del trabajo']);
   });
 
   it('ya no quedan opciones pendientes: todas las vistas del menú tienen pantalla', () => {

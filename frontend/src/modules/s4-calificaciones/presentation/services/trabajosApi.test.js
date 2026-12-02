@@ -67,7 +67,7 @@ describe('servicio API de trabajos', () => {
     const servicio = crearServicioTrabajosApi({ getJson });
 
     await expect(servicio.listarPagina({ pagina: 2, limite: 25, periodo: 'TODOS', buscar: '  Lucía Pérez ', tribunal: 'con' }))
-      .resolves.toEqual({ trabajos: [trabajo], paginacion: pagina.paginacion, filtros: { ...pagina.filtros, carreras: [], modalidades: [] } });
+      .resolves.toEqual({ trabajos: [trabajo], paginacion: pagina.paginacion, filtros: { ...pagina.filtros, carreras: [], modalidades: [], tutores: [] } });
     expect(getJson.mock.calls[0][0]).toBe('/trabajos?limite=25&pagina=2&periodo=TODOS&buscar=Luc%C3%ADa+P%C3%A9rez&tribunal=con');
 
     await servicio.listarPagina();
@@ -78,10 +78,11 @@ describe('servicio API de trabajos', () => {
     expect(adaptarLista).toHaveBeenCalledWith({ elementos: [trabajo] });
   });
 
-  it('envía los filtros de RF-13 y adapta los catálogos de carrera y modalidad', async () => {
+  it('envía los filtros de RF-13 y adapta los catálogos de carrera, modalidad y tutor', async () => {
     const filtros = {
       periodo: 'TODOS', periodos: [], estados: [],
       carreras: [{ codigo: 'TI', nombre: 'Tecnologías de la Información' }], modalidades: [{ codigo: 'PI', nombre: null }],
+      tutores: [{ id: '41000000-0000-4000-8000-000000000001', nombre: 'Lucía Vera' }],
     };
     const getJson = vi.fn().mockResolvedValue({ elementos: [], paginacion: { pagina: 1, limite: 25, total: 0, paginas: 1 }, filtros });
     const servicio = crearServicioTrabajosApi({ getJson });
@@ -91,6 +92,7 @@ describe('servicio API de trabajos', () => {
     expect(getJson.mock.calls[0][0]).toBe('/trabajos?limite=25&pagina=1&carrera=TI&modalidad=PI&estudiante=Ana&tema=Sistema');
     expect(respuesta.filtros.carreras).toEqual([{ codigo: 'TI', nombre: 'Tecnologías de la Información' }]);
     expect(respuesta.filtros.modalidades).toEqual([{ codigo: 'PI', nombre: 'PI' }]);
+    expect(respuesta.filtros.tutores).toEqual(filtros.tutores);
   });
 
   it('rechaza catálogos de filtros mal formados', async () => {

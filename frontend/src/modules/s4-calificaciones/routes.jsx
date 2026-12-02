@@ -2,6 +2,7 @@ import ConfiguracionGeneral from './presentation/pages/ConfiguracionGeneral';
 import { PaginaResultadoApi } from './presentation/pages/PaginaEvaluacionesApi';
 import { Navigate, Route, Routes } from 'react-router-dom';
 import { EstructuraAplicacion } from './presentation/layouts/EstructuraAplicacion';
+import { RUTA_COHORTES } from './domain/navegacionDemo';
 import DashboardPage from './presentation/pages/DashboardPage';
 import PaginaMisEvaluaciones from './presentation/pages/PaginaMisEvaluaciones';
 import PaginaImpresionRubrica from './presentation/pages/PaginaImpresionRubrica';
@@ -10,6 +11,7 @@ import PaginaNuevaRubrica from './presentation/pages/PaginaNuevaRubrica';
 import PaginaDetalleRubrica from './presentation/pages/PaginaDetalleRubrica';
 import PaginaSecretaria from './presentation/pages/PaginaSecretaria';
 import PaginaCoordinacion from './presentation/pages/PaginaCoordinacion';
+import PaginaCohortes from './presentation/pages/PaginaCohortes';
 import PaginaNoEncontrada from './presentation/pages/PaginaNoEncontrada';
 import PaginaModalidades from './presentation/pages/PaginaModalidades';
 import PaginaDetalleModalidad from './presentation/pages/PaginaDetalleModalidad';
@@ -62,7 +64,10 @@ export default function Aplicacion() {
         <Route path="/maestros/modalidades/:id" element={<PaginaDetalleModalidad />} />
         <Route path="/maestros/carreras" element={<PaginaCarreras />} />
         <Route path="/secretaria" element={<PaginaSecretaria />} />
+        <Route path="/secretaria/cohortes" element={<Navigate replace to={RUTA_COHORTES} />} />
         <Route path="/coordinacion" element={<PaginaCoordinacion />} />
+        <Route path="/coordinacion/cohortes" element={<Navigate replace to={RUTA_COHORTES} />} />
+        <Route path="/seguimiento/cohortes" element={<PaginaCohortes />} />
         <Route path="/seguimiento/finalizacion" element={<PaginaFinalizacionTrabajos />} />
         <Route path="/auditoria" element={<PaginaAuditoria />} />
         <Route path="/auditoria/correcciones" element={<PaginaCorrecciones />} />

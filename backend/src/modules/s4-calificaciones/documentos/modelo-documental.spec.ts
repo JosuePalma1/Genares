@@ -113,8 +113,11 @@ describe('Documentos de rúbricas y actas internas', () => {
       { texto: 'Texto original', valor: '10.00', nota: '9.20' }, { texto: 'Texto original', valor: '10.00', nota: '8.50' },
     ]);
     expect(rubrica.partes.map(({ numero, titulo }) => `${numero} ${titulo}`)).toEqual(['I ETAPA COMPARTIDA (50%) 10 PUNTOS', 'II ETAPA PROPIA (50%) 10 PUNTOS']);
-    expect(rubrica.resumen.final).toEqual({ valor: '10.00', nota: '9.00' });
+    expect(rubrica.resumen.final).toEqual({ valor: '10.00', nota: '8.85' });
+    expect(camposRubrica(rubricaDocumental(datos, 'a', 'm2')).resumen.final.nota).toBe('8.95');
+    expect(resultadoFinalActa(datos, 'a').calificacion).toBe('9.00');
     datos.evaluaciones[0].estado = 'BORRADOR';
+    expect(camposRubrica(rubricaDocumental(datos, 'a', 'm1')).resumen.final.nota).toBe('');
     expect(camposRubrica(rubricaDocumental(datos, 'a', 'm1')).partes[0].categorias[0].filas[0].nota).toBe('');
     expect(camposPat04(datos, 'a', 'No. 002-2026-2-TI', '9.00', true)).toContainEqual({
       original: '16/20', valor: '9.00/10', letras: 'nueve coma cero cero',

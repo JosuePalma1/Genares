@@ -2,6 +2,7 @@ import {
   Body,
   Controller,
   Get,
+  HttpCode,
   Patch,
   Param,
   ParseUUIDPipe,
@@ -16,6 +17,8 @@ import { ActualizarProgramacionDto } from './dto/actualizar-programacion.dto';
 import { CambiarEstadoProgramacionDto } from './dto/cambiar-estado-programacion.dto';
 import { ConsultarProgramacionesDto } from './dto/consultar-programaciones.dto';
 import { CrearProgramacionDto } from './dto/crear-programacion.dto';
+import { ConsultarDisponibilidadSalaDto } from './dto/horario-sala.dto';
+import { ConfirmarProgramacionesDto, ProponerProgramacionesDto } from './dto/programacion-masiva.dto';
 import { ProgramacionesSustentacionService } from './programaciones-sustentacion.service';
 
 @Controller({ path: 'programaciones-sustentacion', version: '1' })
@@ -33,7 +36,7 @@ export class ProgramacionesSustentacionController {
 
   @Get('trabajos-disponibles')
   @RequiereCapacidades('programaciones:leer')
-  trabajosDisponibles(@Query() filtros: ConsultarProgramacionesDto, @Req() solicitud: SolicitudConIdentidad) {
+  trabajosDisponibles(@Query() filtros: ConsultarProgramacionesDto, @Req() solicitud: SolicitudConIdentidad): Promise<Record<string, unknown>> {
     return this.programaciones.trabajosDisponibles(filtros, this.rolProgramacion(solicitud));
   }
 
@@ -59,10 +62,33 @@ export class ProgramacionesSustentacionController {
     return solicitud.identidadApi?.rol ?? (solicitud.identidadApi?.tipo === 'DESARROLLO_LOCAL' ? 'SUPERUSUARIO' : '');
   }
 
+  @Post('disponibilidad-sala')
+  @HttpCode(200)
+  @RequiereCapacidades('programaciones:administrar')
+  consultarDisponibilidadSala(@Body() dto: ConsultarDisponibilidadSalaDto) {
+    return this.programaciones.consultarDisponibilidadSala(dto);
+  }
+
   @Post()
   @RequiereCapacidades('programaciones:administrar')
   crear(@Req() solicitud: SolicitudConIdentidad, @Body() dto: CrearProgramacionDto) {
     return this.programaciones.crear(
+      dto, actorValidadoDe(solicitud), solicitud.identidadApi?.tipo === 'DESARROLLO_LOCAL', this.rolProgramacion(solicitud),
+    );
+  }
+
+  @Post('propuesta')
+  @HttpCode(200)
+  @RequiereCapacidades('programaciones:administrar')
+  proponer(@Body() dto: ProponerProgramacionesDto, @Req() solicitud: SolicitudConIdentidad) {
+    return this.programaciones.proponer(dto, this.rolProgramacion(solicitud));
+  }
+
+  @Post('confirmar-lote')
+  @HttpCode(200)
+  @RequiereCapacidades('programaciones:administrar')
+  confirmarLote(@Body() dto: ConfirmarProgramacionesDto, @Req() solicitud: SolicitudConIdentidad) {
+    return this.programaciones.confirmarLote(
       dto, actorValidadoDe(solicitud), solicitud.identidadApi?.tipo === 'DESARROLLO_LOCAL', this.rolProgramacion(solicitud),
     );
   }

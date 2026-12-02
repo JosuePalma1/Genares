@@ -5,7 +5,7 @@ import { usarActasPaginadasApi, usarResumenSeguimientoApi, usarSeguimientoTrabaj
 import { usarPaginaTrabajosApi } from '../hooks/usarTrabajosApi';
 import { usarAuditoriaApi } from '../hooks/usarAuditoriaApi';
 import {
-  CoordinacionSeguimientoApi, ConsultaSeguimientoApi, DashboardSeguimientoApi, SecretariaSeguimientoApi, periodoParaActas,
+  AuditoriaCambios, CoordinacionSeguimientoApi, ConsultaSeguimientoApi, DashboardSeguimientoApi, SecretariaSeguimientoApi, periodoParaActas,
 } from './SeguimientoApi';
 
 vi.mock('../hooks/usarSeguimientoApi', () => ({
@@ -19,6 +19,7 @@ vi.mock('../hooks/usarCarrerasApi', () => ({
     carreras: [
       { id: 'c-ti', codigo: 'TI', nombre: 'Tecnologías de la Información', estaActivo: true },
       { id: 'c-soft', codigo: 'SOFT', nombre: 'Ingeniería en Software', estaActivo: true },
+      { id: 'c-red', codigo: 'RED', nombre: 'Redes', estaActivo: true },
     ],
     error: null,
     recargar: vi.fn(),
@@ -116,17 +117,64 @@ describe('pantallas de seguimiento integradas con la API', () => {
     usarAuditoriaApi.mockReturnValue({ estado: 'listo', elementos: [], siguienteCursor: null, recargar: vi.fn(), cargarMas: vi.fn() });
   });
 
-  it('Dashboard usa el catálogo API y representa vacíos de agenda sin confundirlos con error', () => {
+  it('Dashboard muestra el resumen y el calendario sin cargar un listado de expedientes', () => {
     const html = renderizar(<DashboardSeguimientoApi />);
-    expect(html).toContain('DEV-TI-001');
-    expect(html).toContain('DEV-SOFT-001');
-    expect(html).toContain('Sin programaciones registradas');
-    expect(html).toContain('1 acta(s) archivada(s).');
+    expect(html).toContain('id="dashboard-api-total">Resumen del período</h1>');
+    expect(html).not.toContain('Indicadores del avance de los expedientes académicos.');
+    expect(html).not.toContain('>Dashboard<');
+    expect(html).not.toContain('Expedientes académicos');
+    expect(html).toContain('No hay programaciones registradas');
+    const agenda = html.match(/<section[^>]*aria-labelledby="dashboard-api-agenda"[^>]*>([\s\S]*?)<\/section>/)?.[1];
+    expect(agenda).toContain('id="dashboard-api-agenda">Programaciones</h2>');
+    expect(agenda).toContain('aria-label="Mes anterior"');
+    expect(agenda).toContain('aria-label="Mes siguiente"');
+    expect(agenda).toMatch(/<a(?=[^>]*target="_blank")(?=[^>]*href="\/cronograma")[^>]*>/);
+    expect(agenda).not.toContain('/documentos');
+    expect(agenda).not.toContain('acta');
     expect(html).not.toContain('No fue posible consultar programaciones');
-    expect(html).toContain(`/trabajos/${ids.ti}`);
     expect(html).toContain('2026-2 (actual)');
-    expect(usarResumenSeguimientoApi).toHaveBeenCalledWith(null);
-    expect(usarPaginaTrabajosApi).toHaveBeenCalledWith({ pagina: 1, limite: 8 });
+    expect(usarResumenSeguimientoApi).toHaveBeenCalledWith(null, undefined);
+    expect(usarPaginaTrabajosApi).not.toHaveBeenCalled();
+  });
+
+  it('agrupa el período y los accesos en el resumen de Inicio', () => {
+    const html = renderizar(<DashboardSeguimientoApi />);
+    const resumen = html.match(/<section[^>]*aria-labelledby="dashboard-api-total"[^>]*>([\s\S]*?)<\/section>/)?.[1];
+    const cabecera = resumen?.match(/<header[^>]*>([\s\S]*?)<\/header>/)?.[1];
+    expect(cabecera).toContain('Período académico');
+    expect(cabecera).toContain('id="dashboard-api-periodo"');
+    expect(resumen).toContain('Consulta e historial');
+    expect(resumen).toContain('Ver trabajos');
+    expect(resumen).toContain('Trabajos registrados');
+    expect(resumen).toContain('Sustentaciones programadas');
+    expect(resumen).toContain('Resultados completos');
+  });
+
+  it('mantiene los diálogos de las métricas y filtra con opciones del catálogo de carreras', () => {
+    const html = renderizar(<DashboardSeguimientoApi />);
+    const resumen = html.match(/<section[^>]*aria-labelledby="dashboard-api-total"[^>]*>([\s\S]*?)<\/section>/)?.[1];
+    expect(resumen.match(/<button[^>]+aria-haspopup="dialog"/g)).toHaveLength(3);
+    expect(resumen).toMatch(/aria-pressed="true"[^>]*>Todas/);
+    expect(resumen).toMatch(/aria-pressed="false"[^>]*>RED <strong>0<\/strong>/);
+  });
+
+  it('aplica la carrera de la URL al resumen y conserva el filtro en los accesos', () => {
+    const html = renderToStaticMarkup(<MemoryRouter initialEntries={['/dashboard?periodo=2026-2&carrera=RED']}>
+      <DashboardSeguimientoApi />
+    </MemoryRouter>);
+    expect(usarResumenSeguimientoApi).toHaveBeenCalledWith('2026-2', 'RED');
+    expect(html).toMatch(/aria-pressed="true"[^>]*>RED/);
+    expect(html).toContain('/trabajos?periodo=2026-2&amp;carrera=RED');
+    expect(html).toContain('/cronograma?carreraId=c-red');
+  });
+
+  it('conserva las tarjetas y las barras mientras muestra que el filtro está cargando', () => {
+    usarResumenSeguimientoApi.mockReturnValue({ ...resumenBase(), actualizando: true });
+    const html = renderizar(<DashboardSeguimientoApi />);
+    expect(html).toContain('Cargando…');
+    expect(html).toContain('Trabajos registrados');
+    expect(html).toContain('inicio-estados-barra');
+    expect(html).toContain('No hay programaciones registradas');
   });
 
   it('Secretaría muestra el mismo expediente, tutores, programación, resultado y acta API', () => {
@@ -137,6 +185,8 @@ describe('pantallas de seguimiento integradas con la API', () => {
     expect(html).toContain('Ana Pérez');
     expect(html).toContain('28/10/2026');
     expect(html).toContain('001-2026-2-TI');
+    expect(html).toContain('Abrir acta PDF 001-2026-2-TI');
+    expect(html).toContain('Ver rúbrica PDF de Andrea Mendoza · María López');
     expect(html).toContain(`/trabajos/${ids.ti}`);
     expect(html).toContain('href="/documentos"');
     expect(html).toContain(`trabajoId=${ids.ti}`);
@@ -161,6 +211,9 @@ describe('pantallas de seguimiento integradas con la API', () => {
     expect(html).toContain('2 trabajo(s)');
     expect(usarSeguimientoTrabajosApi).toHaveBeenCalledWith({ pagina: 1, limite: 25 });
     expect(html).toContain('coordinacion-api-carrera');
+    expect(html).toContain('Ver rúbrica PDF de Mateo Alcívar · José Mora');
+    expect(html).toContain('Abrir acta PDF 001-2026-2-TI');
+    expect(html).not.toContain('Ver rúbrica PDF de Sofía Vera');
   });
 
   it('Consulta distingue resultados completos e incompletos y enlaza al UUID real del expediente', () => {
@@ -171,9 +224,10 @@ describe('pantallas de seguimiento integradas con la API', () => {
     expect(html).toContain('Sofía Vera');
     expect(html).toContain(`/trabajos/${ids.ti}`);
     expect(html).toContain(`/resultados/${ids.ti}/${ids.andrea}`);
-    expect(html).toContain('001-2026-2-TI');
+    expect(html).not.toContain('001-2026-2-TI');
     expect(html).toContain('href="/documentos"');
-    expect(html).toContain('Auditoría de cambios');
+    expect(html).not.toContain('Auditoría de cambios');
+    expect(usarActasPaginadasApi).not.toHaveBeenCalled();
     expect(html).toContain('2 trabajo(s) · 3 estudiante(s) en esta página');
   });
 
@@ -190,7 +244,7 @@ describe('pantallas de seguimiento integradas con la API', () => {
       cargarMas: vi.fn(),
       recargar: vi.fn(),
     });
-    const html = renderizar(<ConsultaSeguimientoApi />);
+    const html = renderizar(<AuditoriaCambios />);
     expect(html).toContain('GENARES:LOCAL_DEVELOPMENT');
     expect(html).toContain('Antes');
     expect(html).toContain('Después');
@@ -216,6 +270,7 @@ describe('pantallas de seguimiento integradas con la API', () => {
     expect(html).not.toContain('No hay trabajos disponibles.');
     expect(html).not.toContain('No hay trabajos registrados');
     expect(html).not.toContain('Sin estados para mostrar');
+    expect(html).not.toContain('Resumen del período');
   });
 
   it('filtra las actas por el periodo elegido o el aplicado; Todos no filtra', () => {

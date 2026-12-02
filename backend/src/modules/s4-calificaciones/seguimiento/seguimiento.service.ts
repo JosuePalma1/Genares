@@ -13,23 +13,25 @@ import { conAlcance, filtroAlcance } from '../../../common/api/contexto-alcance'
  */
 export const ESTADOS_RESULTADO_COMPLETO = ['EVALUACION_COMPLETADA', 'FINALIZADO'] as const;
 
-/** Conteos del resumen sobre el mismo universo que la lista de Trabajos ($1 = código del periodo o NULL). */
+/** Conteos de Trabajos por período ($1) y carrera seleccionada ($2). */
 export const CONSULTA_CONTEOS_SEGUIMIENTO = `
 WITH universo AS (
   SELECT a.id, p.id AS proceso, estado_calculado.estado AS estado, c.codigo AS carrera,
          estado_calculado.estudiantes AS estudiantes
   ${FILTRO_TRABAJOS_MER}
+), seleccion AS (
+  SELECT * FROM universo WHERE $2::text IS NULL OR carrera = $2::text
 )
 SELECT
-  (SELECT count(*)::integer FROM universo) AS total,
+  (SELECT count(*)::integer FROM seleccion) AS total,
   COALESCE((SELECT jsonb_agg(jsonb_build_object('codigo', carrera, 'cantidad', cantidad) ORDER BY carrera)
     FROM (SELECT carrera, count(*)::integer AS cantidad FROM universo GROUP BY carrera) x), '[]'::jsonb) AS "porCarrera",
   COALESCE((SELECT jsonb_agg(jsonb_build_object('estado', estado, 'cantidad', cantidad) ORDER BY estado)
-    FROM (SELECT estado, count(*)::integer AS cantidad FROM universo GROUP BY estado) x), '[]'::jsonb) AS "porEstado",
+    FROM (SELECT estado, count(*)::integer AS cantidad FROM seleccion GROUP BY estado) x), '[]'::jsonb) AS "porEstado",
   (SELECT count(*)::integer FROM s4.programaciones_sustentacion ses
-    JOIN universo u ON u.proceso = ses.id_proceso_evaluacion
+    JOIN seleccion u ON u.proceso = ses.id_proceso_evaluacion
     WHERE ses.estado_registro = 1) AS programaciones,
-  (SELECT count(*)::integer FROM universo u, jsonb_array_elements(u.estudiantes) e
+  (SELECT count(*)::integer FROM seleccion u, jsonb_array_elements(u.estudiantes) e
     WHERE e->>'estado' IN (${ESTADOS_RESULTADO_COMPLETO.map((estado) => `'${estado}'`).join(', ')})) AS "resultadosCompletos"
 `;
 
@@ -43,6 +45,7 @@ JOIN gen.tema t ON t.id = a.tema_id
 LEFT JOIN gen.periodo_academico pa ON pa.id = t.periodo_academico_id
 LEFT JOIN gen.carrera c ON c.id = t.carrera_id
 WHERE ar.estado_registro = 1 AND ($1::text IS NULL OR pa.codigo = $1::text)
+  AND ($2::text IS NULL OR c.codigo = $2::text)
 ${filtroAlcance()}
 `;
 
@@ -61,13 +64,13 @@ export class SeguimientoService {
   constructor(private readonly db: DataSource) {}
 
   /** Resumen del periodo en una sola petición, calculado con dos consultas. */
-  async resumen(periodoSolicitado?: string): Promise<ResumenSeguimiento> {
+  async resumen(periodoSolicitado?: string, carrera?: string): Promise<ResumenSeguimiento> {
     const periodos: ResumenSeguimiento['periodos'] = await this.db.query(CONSULTA_PERIODOS);
     const periodo = periodoAplicado(periodoSolicitado, periodos);
     const [[conteos], [{ actas }]] = await Promise.all([
-      this.db.query(...conAlcance(CONSULTA_CONTEOS_SEGUIMIENTO, [periodo])) as Promise<Array<ResumenSeguimiento['trabajos']
+      this.db.query(...conAlcance(CONSULTA_CONTEOS_SEGUIMIENTO, [periodo, carrera ?? null])) as Promise<Array<ResumenSeguimiento['trabajos']
         & { programaciones: number; resultadosCompletos: number }>>,
-      this.db.query(...conAlcance(CONSULTA_ACTAS_SEGUIMIENTO, [periodo])) as Promise<Array<{ actas: number }>>,
+      this.db.query(...conAlcance(CONSULTA_ACTAS_SEGUIMIENTO, [periodo, carrera ?? null])) as Promise<Array<{ actas: number }>>,
     ]);
     return {
       periodo: periodo ?? TODOS_LOS_PERIODOS,

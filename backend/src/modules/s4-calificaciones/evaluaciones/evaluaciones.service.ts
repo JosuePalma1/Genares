@@ -4,6 +4,7 @@ import { InstantaneaRubrica, filtrarInstantaneaVisible } from '../rubricas/insta
 import { TrabajosService } from '../trabajos/trabajos.service';
 import { EvaluacionesMerService } from './mer/evaluaciones-mer.service';
 import { accesoPorAlcance, conAlcance } from '../../../common/api/contexto-alcance';
+import { rubricaDocumental } from '../documentos/modelo-documental';
 
 @Injectable()
 export class EvaluacionesService {
@@ -105,7 +106,7 @@ export class EvaluacionesService {
           : evaluacion.instantaneaRubrica,
       }));
       return { trabajo, estudiantes, evaluadores, tutor: tutor ?? null, sesiones,
-        rubrica, evaluaciones: evaluacionesVisibles, consolidacion };
+        rubrica, evaluaciones: evaluacionesVisibles, consolidacion, redondeoFinal: expediente.redondeoFinal };
     });
   }
 
@@ -144,14 +145,19 @@ export class EvaluacionesService {
   async consolidarTrabajo(trabajoId: string, actorId: string, puedeConsultarDemostracion = false): Promise<Record<string, unknown>> {
     const datos = await this.datosDocumentales(trabajoId, actorId, puedeConsultarDemostracion);
     const trabajo = { id: trabajoId, codigo: datos.trabajo.codigo, titulo: datos.trabajo.titulo };
-    const versionRubrica = { id: datos.rubrica.rubricVersionId, version: datos.rubrica.version, escalaFinal: datos.rubrica.escalaFinal ?? 10 };
-    const evaluadoresEsperados = datos.evaluadores.map(({ id, posicion }) => ({ idMiembroTribunal: id, posicion }));
+    const versionRubrica = { id: datos.rubrica.rubricVersionId, version: datos.rubrica.version,
+      nombre: datos.rubrica.rubricName, escalaFinal: datos.rubrica.escalaFinal ?? 10 };
+    const evaluadoresEsperados = datos.evaluadores.map(({ id, ...miembro }) => ({ idMiembroTribunal: id, ...miembro }));
     return {
       tipo: 'CONSOLIDACION_INDIVIDUAL_DINAMICA', trabajoId, trabajo, versionRubrica,
       estudiantes: datos.consolidacion.estudiantes.map((resultado) => ({
         ...resultado, trabajo, trabajoId, versionRubrica,
         cantidadEtapasEsperadas: resultado.etapas?.length ?? 0,
         cantidadEvaluadoresEsperados: evaluadoresEsperados.length,
+        notasPorEvaluador: evaluadoresEsperados.map((miembro) => {
+          const { resultadoEvaluador } = rubricaDocumental(datos, resultado.estudiante.id, miembro.idMiembroTribunal);
+          return { ...miembro, calificacion: resultadoEvaluador?.calificacion ?? null };
+        }),
         etapas: (resultado.etapas ?? []).map((etapa) => ({
           ...etapa, alcance: etapa.scope, tipo: etapa.kind, evaluadoresEsperados,
         })),

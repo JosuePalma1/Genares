@@ -61,6 +61,10 @@
 
 .sidebar-foot.aviso-identidad-local strong { display: block; color: var(--color-shell-text); }
 
+.react-app-shell .app-topbar {
+  backdrop-filter: blur(2px);
+}
+
 /* Menú móvil: el encabezado de una opción con subopciones ocupa la fila completa. */
 .app-movil-nav .mobile-links .nav-parent {
   grid-column: 1 / -1;

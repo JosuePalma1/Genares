@@ -11,6 +11,7 @@ const ESTADOS_CONSOLIDACION = new Set([
   'LEGACY_NO_CONSOLIDADA',
 ]);
 const ESTADOS_EVALUACION = new Set(['BORRADOR', 'CERRADA']);
+const ESTADOS_RESUMEN_EVALUACION = new Set(['PENDIENTE', 'BORRADOR', 'CERRADA', 'NO_ASIGNADA']);
 const ESTADOS_ETAPA = new Set(['SIN_EVALUACIONES', 'EN_PROGRESO', 'CERRADA_INCOMPLETA', 'COMPLETA']);
 const ALCANCES = new Set(['TRABAJO_COMPARTIDO', 'ESTUDIANTE_INDIVIDUAL']);
 
@@ -36,8 +37,23 @@ export function adaptarListaTrabajosEvaluacionApi(respuesta) {
     && Array.isArray(trabajo.miembrosTribunal)
     && trabajo.miembrosTribunal.every((miembro) => objeto(miembro)
       && esUuidPostgres(miembro.idMiembroTribunal) && Number.isInteger(miembro.posicion)
-      && typeof miembro.nombres === 'string' && typeof miembro.apellidos === 'string')));
+      && typeof miembro.nombres === 'string' && typeof miembro.apellidos === 'string')
+    && (trabajo.resumenEvaluaciones == null || esResumenEvaluaciones(trabajo.resumenEvaluaciones))));
   return elementos;
+}
+
+function esResumenEvaluaciones(resumen) {
+  return objeto(resumen) && typeof resumen.puedeCalificar === 'boolean'
+    && Array.isArray(resumen.conResultado) && resumen.conResultado.every(esUuidPostgres)
+    && Array.isArray(resumen.etapas) && resumen.etapas.every((etapa) => objeto(etapa)
+      && esUuidPostgres(etapa.idEtapa) && typeof etapa.nombre === 'string'
+      && (etapa.tipo === 'ESCRITA' ? etapa.idEstudiante === null : etapa.tipo === 'ORAL' && esUuidPostgres(etapa.idEstudiante))
+      && (etapa.idEvaluador === null || esUuidPostgres(etapa.idEvaluador))
+      && typeof etapa.requiereSesion === 'boolean'
+      && (etapa.personalizada === undefined || typeof etapa.personalizada === 'boolean')
+      && (etapa.calificacion == null || esDecimal(etapa.calificacion))
+      && (etapa.calificacionMaxima == null || esDecimal(etapa.calificacionMaxima))
+      && ESTADOS_RESUMEN_EVALUACION.has(etapa.estado));
 }
 
 function objeto(valor) {
@@ -216,6 +232,12 @@ function adaptarConsolidacionEstudiante(consolidacion) {
       && ['10.00', '20.00', '100.00'].includes(consolidacion.resultadoFinal.calificacionMaxima)
       && ['HALF_UP_A_DOS_DECIMALES','TRUNCAR_A_DOS_DECIMALES'].includes(consolidacion.resultadoFinal.redondeo));
     validarRacional(consolidacion.resultadoFinal.exacto);
+  }
+  if (consolidacion.notasPorEvaluador !== undefined) {
+    exigir(Array.isArray(consolidacion.notasPorEvaluador) && consolidacion.notasPorEvaluador.every(nota =>
+      objeto(nota) && esUuidPostgres(nota.idMiembroTribunal) && Number.isInteger(nota.posicion)
+      && typeof nota.nombres === 'string' && typeof nota.apellidos === 'string'
+      && (nota.calificacion === null || esDecimal(nota.calificacion))));
   }
   return consolidacion;
 }

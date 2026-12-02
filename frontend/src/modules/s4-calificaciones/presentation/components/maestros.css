@@ -115,6 +115,11 @@
 .tabla-catalogo .tabla-catalogo-vacio h2 { font-size: 1.18rem; }
 .tabla-catalogo .tabla-catalogo-vacio p { max-width: 34rem; }
 
+html:has(> body > .modal-catalogo-fondo),
+body:has(> .modal-catalogo-fondo) .app-sidebar {
+  overflow-y: hidden;
+}
+
 .modal-catalogo-fondo {
   position: fixed;
   z-index: 10000;

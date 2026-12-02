@@ -17,13 +17,25 @@ export class ConsultarProgramacionesDto {
   periodoId?: string;
 
   @IsOptional()
-  @IsIn([...Object.values(EstadoSustentacion), 'COMPLETADA'])
-  estado?: EstadoSustentacion | 'COMPLETADA';
+  @IsIn([...Object.values(EstadoSustentacion), 'COMPLETADA', 'PROXIMA', 'EN_CURSO_O_PENDIENTE'])
+  estado?: EstadoSustentacion | 'COMPLETADA' | 'PROXIMA' | 'EN_CURSO_O_PENDIENTE';
 
   @IsOptional()
   @IsString()
   @MaxLength(160)
   buscar?: string;
+
+  @IsOptional()
+  @Matches(/^\d{4}-\d{2}-\d{2}$/)
+  desde?: string;
+
+  @IsOptional()
+  @Matches(/^\d{4}-\d{2}-\d{2}$/)
+  hasta?: string;
+
+  @IsOptional()
+  @IsIn(['ASC', 'DESC'])
+  orden?: 'ASC' | 'DESC';
 
   /** Con `limite` el listado se pagina; sin él se devuelve completo, como antes. */
   @IsOptional()

@@ -112,9 +112,10 @@ export function usarSeguimientoTrabajosApi(filtros) {
 }
 
 /** Resumen del periodo calculado en el servidor (Inicio y Secretaría). */
-export function usarResumenSeguimientoApi(periodo) {
+export function usarResumenSeguimientoApi(periodo, carrera) {
   const [consulta, establecerConsulta] = useState({ estado: 'cargando', datos: null, error: null });
   const controlador = useRef(null);
+  const clave = JSON.stringify([periodo, carrera]);
 
   const cargar = useCallback(async () => {
     controlador.current?.abort();
@@ -122,21 +123,21 @@ export function usarResumenSeguimientoApi(periodo) {
     controlador.current = nuevo;
     establecerConsulta((actual) => ({ ...actual, estado: actual.datos ? 'listo' : 'cargando', actualizando: true, error: null }));
     try {
-      const datos = await obtenerResumenSeguimientoApi(periodo ?? undefined, { signal: nuevo.signal });
-      if (!nuevo.signal.aborted) establecerConsulta({ estado: 'listo', actualizando: false, datos, error: null });
+      const datos = await obtenerResumenSeguimientoApi(periodo ?? undefined, { signal: nuevo.signal, carrera });
+      if (!nuevo.signal.aborted) establecerConsulta({ estado: 'listo', actualizando: false, datos, error: null, clave });
     } catch (error) {
       if (!nuevo.signal.aborted && error?.name !== 'AbortError') {
-        establecerConsulta({ estado: 'error', actualizando: false, datos: null, error });
+        establecerConsulta({ estado: 'error', actualizando: false, datos: null, error, clave });
       }
     }
-  }, [periodo]);
+  }, [periodo, carrera, clave]);
 
   useEffect(() => {
     if (FUENTE_TRABAJOS === 'api') void cargar();
     return () => controlador.current?.abort();
   }, [cargar]);
 
-  return { ...consulta, recargar: cargar };
+  return { ...consulta, actualizando: consulta.actualizando || consulta.clave !== clave, recargar: cargar };
 }
 
 /**

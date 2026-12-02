@@ -1,7 +1,116 @@
 # Lo que falta en Genares S4
 
-**Actualizado:** 16/11/2026, con el plan del núcleo y la revisión de pantallas (sección 4).
+**Actualizado el 29/11/2026.** El orden de trabajo refleja lo que se puede avanzar en el sistema local.
 Para poner el proyecto en marcha, ver [PRIMEROS-PASOS.md](PRIMEROS-PASOS.md). El detalle de cada requisito está en [estado-paso-1.md](estado-paso-1.md). Los Pasos 3, 4 y 5 se actualizaron a la versión 1.1, con los nombres reales de las tablas y el estado de la estructura y de las tareas.
+
+## Por dónde empezar
+
+**Siguiente tarea.** Completar la validación del reporte con Secretaría y Coordinación (2.7). El [plan de aceptación de cohortes](PRUEBAS-Y-PLAN-DE-ACEPTACION.md#aceptación-del-reporte-de-cohortes-de-ti) ya recoge la prueba local de carga con Superusuario, los conteos y los casos pendientes con los usuarios. Queda por conciliar los casos ambiguos y contrastar los indicadores con el cálculo manual de Secretaría. Los correos automáticos siguen pendientes de la definición con Coordinación.
+
+| N.º | Tarea | Descripción |
+| --- | --- | --- |
+| 1 | Incorporar correos automáticos si se aprueban | Acordar con Coordinación qué eventos requieren un correo antes de implementarlos. |
+| 2 | Automatizar la reportería de cohortes, deserción y permanencia | Añadir al panel de Secretaría y Coordinación una vista con filtros por período de ingreso y tipo de estudiante (regular u homologado). Calcular los indicadores desde la base de estudiantes de 2018-1 a 2026 y usar el [Excel de matrículas](Plantillas-documentos/Listado_Matriculados%202018-1%20T.I.desde%20PRIMERA%20COHORTE%20hasta%20actual.xlsx) como referencia. <br>**Cohorte buena (tasa de graduación):** 8 semestres para la malla actual y 9 para la malla antigua vigente hasta 2022, con hasta 3 semestres de tolerancia para graduarse. Solo cuentan los estudiantes que ingresaron a primer nivel con cupo regular. Se excluyen homologaciones externas y cambios de carrera. <br>**Deserción:** un estudiante regular se considera desertor tras 3 semestres consecutivos sin matrícula. <br>**Permanencia y reingreso:** si vuelve a matricularse, pasa a permanencia y se conserva el historial de deserción. El reingreso queda fuera de la cohorte buena. |
+| 3 | Actualizar el MER y los Pasos 1 a 5 | Alinear el MER con el esquema de S4 y sus dependencias en la base compartida. Actualizar el [Paso 1](planificacion-integracion-s4/Paso_1.md) para requisitos y reglas, el [Paso 2](planificacion-integracion-s4/Paso_2.md) para responsabilidades e integración, el [Paso 3](planificacion-integracion-s4/Paso_3.md) para arquitectura y base de datos, el [Paso 4](planificacion-integracion-s4/Paso_4.md) para estructura y componentes, y el [Paso 5](planificacion-integracion-s4/Paso_5.md) para tareas y entregas. En el Paso 5, registrar el orden de las migraciones y los datos iniciales autorizados para producción. |
+
+### Subtareas de cohortes, deserción y permanencia
+
+| N.º | Tarea | Descripción |
+| --- | --- | --- |
+| 2.1 | Revisar el Excel local y ubicar los datos en el MER | Identificar el código del estudiante, carrera, período de ingreso, tipo de ingreso, malla, matrículas por semestre y fecha o período de graduación. Comparar con las tablas disponibles desde 2018-1 hasta 2026 y anotar qué datos faltan, quién los provee y qué distingue un semestre sin matrícula de uno con información incompleta. |
+| 2.2 | Convertir las reglas en ejemplos verificables | [Reglas y ejemplos documentados](cohortes-reglas-y-ejemplos.md). Incluyen el conteo de semestres, la asignación de malla durante la transición de 2022, la elegibilidad, la graduación dentro y fuera de plazo y el reingreso. Queda pendiente contrastar con el cálculo manual el denominador, el período de corte y el tratamiento de cohortes abiertas. |
+| 2.3 | Preparar los datos del Excel para el reporte de TI | El [lector local del Excel](../../frontend/src/modules/s4-calificaciones/infrastructure/repositories/importarCohortesExcel.js) normaliza cédulas, períodos, fechas y categorías. Lee Pensum y la matrícula del corte si aparecen en el archivo. Omite filas sin cédula válida y identifica registros con cédula repetida o valores ambiguos para conciliación. |
+| 2.4 | Implementar los cálculos y el historial de estados | Usa el pensum explícito. Si falta, aplica 9 semestres para ingresos de 2018-1 a 2021-2 y 8 desde 2022-1. Muestra «En curso» hasta completar la duración base. Desde entonces calcula la tasa acumulada con las graduaciones elegibles, incluidas las de los 3 semestres de gracia. Con el historial o el cruce de Observación y un listado completo al corte, clasifica los estados de matrícula y conserva los episodios disponibles en memoria. |
+| 2.5 | Comprobar los cálculos con datos de prueba y con el Excel | Verificado con un [conteo independiente por cohorte](cohortes-reglas-y-ejemplos.md#contraste-con-el-excel-entregado) y con casos ficticios de graduación, deserción, reingreso, exclusiones y datos faltantes. Las tasas finales y los estados de deserción y reingreso en el histórico siguen por verificar. |
+| 2.6 | Incorporar la reportería en Secretaría y Coordinación | Disponible en **Seguimiento → Cohortes de TI**. El dashboard muestra indicadores, la tasa por cohorte, la distribución de los plazos de graduación y los estados de matrícula. Los filtros actualizan el resumen y el detalle. Acepta niveles y titulación en distintas hojas o archivos. Secretaría y Superusuario pueden guardar decisiones de elegibilidad por cédula y período y recuperarlas al cargar otra versión del Excel. Para habilitar el guardado en la base local, queda pendiente aplicar el [SQL de revisiones](../../backend/src/modules/s4-calificaciones/seguimiento/revisiones-cohortes.sql). |
+| 2.7 | Validar el recorrido con los usuarios del reporte | El [plan de aceptación de cohortes](PRUEBAS-Y-PLAN-DE-ACEPTACION.md#aceptación-del-reporte-de-cohortes-de-ti) contiene la evidencia local de Superusuario. Queda por repetir el recorrido con Secretaría y Coordinación y registrar el resultado de la comparación con la responsable del Excel. |
+
+#### Revisión del Excel y el MER (2.1)
+
+**Revisión local completada el 29/11/2026.** El Excel de Tecnología de la Información contiene 1.638 filas con 1.593 identificaciones distintas. Hay 44 identificaciones repetidas con diferencias en el período y el tipo de ingreso. Se reconocen los 18 períodos de ingreso de 2018-1 a 2026-2, con una fila cuyo período requiere aclaración. Se reconocen períodos de graduación en 369 filas. Las cifras corresponden a filas del Excel y los conteos oficiales requieren conciliar los ingresos repetidos.
+
+| Dato | Excel y MER | Qué falta y de dónde obtenerlo |
+| --- | --- | --- |
+| Identidad y carrera | El Excel trae `Identificación` y corresponde a Tecnología de la Información. El cruce se puede hacer con `gen.persona.identificacion`, `gen.estudiante.persona_id` y `gen.estudiante.carrera_id`. | Validar con el padrón institucional las identificaciones y la carrera de cada ingreso, especialmente donde haya cambios de carrera. |
+| Período y tipo de ingreso | El Excel trae ambos campos, con 114 filas sin tipo. `gen.periodo_academico` permite asociar los períodos, pero la base local solo tiene `DEV-2026B`. Las condiciones de `s2.estudiante_habilitado` corresponden a la habilitación para titulación. | Obtener del registro académico el calendario histórico y la vía de cada ingreso. Confirmar qué categorías del Excel equivalen al ingreso regular a primer nivel con cupo normal. |
+| Malla | La copia local carece de una columna de malla. El SGA incluye Pensum / Malla. `s1.asignacion_malla` vincula estudiante, versión y vigencia. `s1.version_malla` identifica la versión y la carrera. | Vincular los valores reales del SGA con la malla rediseñada de 8 semestres o la anterior de 9. Aplicar la malla con la que se evalúa la graduación, incluida la rediseñada para quienes fueron migrados. |
+| Matrícula por semestre | El listado de TI se exporta del SGA, en «Listado de estudiantes» o «Base de datos general de estudiantes». Según Secretaría, S1 ya recibió la exportación. `gen.estudiante.matricula` es un campo único y `s4.continuidad_estudiante` corresponde a evaluación. | Para reproducir el seguimiento de Secretaría, usar el corte 2026-1. Para actualizarlo a 2026-2, comprobar que la exportación traiga la matrícula de ese semestre y registrar su fecha y cobertura. Si solo acredita el estado al corte, el período exacto de reingreso requiere evidencia de la primera matrícula posterior a la pausa. |
+| Graduación | El Excel trae períodos declarados de graduación. El encabezado `FECHA DE GRADUACION` no tiene valores en las filas de estudiantes. El MER de S4 registra actas y evaluaciones. | Confirmar con Secretaría o el responsable del registro académico cuál es la fuente oficial del período o fecha de graduación. La fecha de generación de un acta de S4 corresponde a ese documento. |
+
+**Observación.** Según la aclaración de Secretaría compartida por el usuario, es el último semestre matriculado antes de la pausa y se conserva como dato histórico cuando el estudiante vuelve. Se verificaron 370 filas con graduación informada y Observación vacía, y 1.268 sin graduación informada y con Observación. En 1.266 de estas últimas la celda contiene únicamente un semestre. La matrícula del período de corte permite distinguir si sigue sin matrícula o está activo. La copia local carece de ese indicador.
+
+Para clasificar un semestre como **sin matrícula**, debe existir evidencia que cubra esa carrera y ese semestre y permita identificar al estudiante. Si falta esa cobertura, el semestre queda **sin información** y no se cuenta entre las tres ausencias consecutivas.
+
+**Avance de la subtarea 2.3.** El Excel permite calcular el intervalo desde el ingreso en 368 de las 370 filas con graduación informada. Contando el ingreso como semestre 1, hay 258 filas de hasta 11 semestres, 46 de exactamente 12 y 64 de 13 o más. Es un conteo de filas antes de conciliar ingresos repetidos y validar su elegibilidad. En el grupo de exactamente 12 semestres, la versión de malla determina si la graduación está dentro del plazo. Para aplicar las reglas de deserción y reingreso al Excel falta cruzar la matrícula del corte y comprobar las ausencias según los [ejemplos de cohortes](cohortes-reglas-y-ejemplos.md#uso-de-observación-y-de-la-matrícula-del-corte).
+
+Entre las filas marcadas como REGULAR con graduación informada, hay 283 con cédula única y ambos períodos válidos. De ellas, 195 tienen un intervalo de hasta 11 semestres, 40 de exactamente 12 y 48 de 13 o más. Otras 12 filas quedan para conciliación (10 con cédula repetida y 2 con períodos sin resolver). Este recuento solo verifica la duración observada. [Alcance del reporte con el Excel entregado](cohortes-reglas-y-ejemplos.md#alcance-del-reporte-con-el-excel-entregado)
+
+**Revalidación con las reglas de importación actualizadas.** El valor compacto `20191` se interpreta como 2019-1. En 2019-2, las 112 filas sin tipo se leen como ingreso regular por defecto. De ellas, 91 tienen cédula única y 21 quedan pendientes por cédula repetida. En el corte 2026-1 ya no queda una fila sin período de ingreso válido. La copia local sigue sin indicar matrícula vigente.
+
+## Qué ya existe y qué queda para después
+
+- **Detalle de Modalidad.** La pantalla admite cualquier UUID válido de PostgreSQL, incluidos los identificadores de la base de pruebas que no son v4.
+- **Nombres y estados en pantalla.** Trabajos, Cronograma y Seguimiento muestran el título en lugar del UUID. Evaluaciones y Resultados muestran los nombres de estudiantes, miembros del tribunal y rúbricas cuando están registrados, con estados en lenguaje claro.
+- **Mis evaluaciones.** La lista muestra la escrita compartida, la oral y los resultados por estudiante, y el motivo de los bloqueos. Los filtros de etapa y estado consultan todas las páginas en el servidor.
+- **Edición, filtros y PDF del Cronograma.** Se puede crear o editar en una ventana modal desde la lista. Para crear, se puede buscar por código, título, carrera o estudiante entre los trabajos habilitados. La agenda ofrece filtros para hoy, mañana y esta semana, permite restablecerlos y ordenar por fecha y hora. El PDF contiene todos los resultados de los filtros activos, en el mismo orden.
+- **Estados y búsqueda del Cronograma.** La tabla y el PDF muestran «Programada» antes de la hora prevista y «En curso o pendiente» desde esa hora. Se conserva «Cancelada» y el estado de los registros históricos finalizados. La búsqueda admite el nombre de la sala y se aplica junto con los filtros del Cronograma.
+- **Horarios de sustentación.** El formulario y el servidor aplican los límites al crear o reprogramar. El formulario avisa si la sala está ocupada antes de guardar. Al reprogramar, excluye la propia sesión. El servidor vuelve a comprobar los cruces al guardar. En Configuración general se puede decidir si se bloquean fechas pasadas y fijar el horario de inicio por carrera, modalidad y período. Los valores por defecto bloquean fechas pasadas y admiten inicios de 06:00 a 23:00, hora de Ecuador continental. El [script de horario](../../backend/fixtures/s4-horario-programacion.sql) ya se ejecutó en la base local, según confirmó Josué.
+- **Importación de rúbricas desde Word y PDF.** En Rúbricas → Nueva rúbrica, el editor carga las etapas, categorías e indicadores con sus máximos desde tablas de valoración en un archivo .docx o PDF con texto seleccionable. El archivo se procesa en el navegador. Después de la revisión, la estructura se guarda como borrador desde el editor. El lector de PDF usa PDF.js y el de Word usa fflate como dependencias del frontend.
+- **Rúbricas.** El sistema admite varias rúbricas y versiones configurables. La aplicación conserva la versión usada en cada evaluación. La asignación automática ya resuelve los casos con una candidata y pide una elección si encuentra varias aplicables. Los ejemplos de 5 + 5 y 10 + 10 son referencias para configurar, no tareas para elegir una rúbrica única.
+- **Sustentaciones simultáneas.** El cupo compartido inicia en 2. Configuración general permite cambiarlo y dar cupos independientes a las carreras que los necesiten. El Cronograma avisa con SweetAlert2 si hay un cruce de sala o se alcanza el cupo. La validación se aplica al crear y reprogramar.
+- **Redondeo.** Configuración general ya permite redondear o truncar a dos decimales y comparar el resultado publicado con el umbral. Las pruebas confirman que 6,995 aprueba al publicarse como 7,00 y reprueba al truncarse a 6,99 con mínimo de 7. El cálculo conserva precisión exacta antes de publicar. La regla histórica de los pasos 4 → 3 → 2 queda como antecedente de la discusión.
+- **Cambio de una nota cerrada.** El flujo de solicitud, aprobación y rechazo ya está implementado. Las pruebas del backend cubren permisos, plazos, evidencia configurable, auditoría, aplicación de la corrección y bloqueo si el trabajo finalizó o tiene acta archivada.
+- **Inicio, navegación y filtros de Trabajos.** Inicio destaca los trabajos, las sustentaciones programadas y los resultados completos, con un acceso visible en la cabecera para los perfiles que pueden consultarlo. Trabajos deja a la vista búsqueda, período y estado. «Más filtros» reúne los demás campos. Los expedientes y resultados se abren en otra pestaña. En Trabajos, «Volver» recupera los filtros y la página de origen.
+- **Resumen al cerrar la evaluación oral.** Muestra la nota confirmada de cada estudiante, el estado de los demás evaluadores y la rúbrica PDF. «Siguiente estudiante» enfoca el indicador pendiente en una bina. Mientras el resumen está abierto, consulta las notas y habilita el enlace al acta en Documentos cuando llega el consolidado de ese estudiante.
+- **Acceso a los PDF.** El expediente, Mis evaluaciones, Coordinación y Secretaría abren la rúbrica PDF de cada estudiante y miembro aplicable desde el registro. Coordinación y Secretaría abren el PDF de las actas archivadas. La consulta de resultados enlaza con Documentos y el historial de cambios se consulta desde Auditoría.
+- **Numeración de actas.** Las actas archivadas ya usan un consecutivo compartido por los dos formatos PAT, por carrera y período. El código actual genera, por ejemplo, `001-2026-2-SOFT`. La vista previa se muestra sin número. En «Nombre de las actas», dentro de Configuración general, se consulta el último código emitido tal como está en el archivo y el siguiente previsto por carrera y período. El contador se incrementa al emitir el acta.
+- **Acuerdos con S2 y S3.** El Paso 2 confirma que S3 administra los tribunales y S4 administra el calendario. Los puntos D-05 a D-08 siguen como asuntos de integración en esa documentación. Incluyen identidad, propiedad de los datos del trabajo y acceso de S3 al historial y a resultados.
+- **Acceso institucional, revisión de seguridad y despliegue.** Se retoman más adelante. La integración con el repositorio común queda para cuando el sistema llegue al 70 % de avance. Los asuntos de GitHub de la lista anterior son gestión del trabajo y automatización de comprobaciones de los PR.
+- **Seguimiento de la entrega.** Mantener actualizada la demostración, preparar el manual y completar el README, y actualizar la evaluación ISO/IEC 25010. El detalle de cada punto sigue en la lista de referencia.
+
+## Pruebas y plan de aceptación
+
+Consulta [Pruebas y plan de aceptación](PRUEBAS-Y-PLAN-DE-ACEPTACION.md) para ejecutar las pruebas de la demo, recorrer los casos PA-01 a PA-18 y registrar sus resultados. Allí están también las comprobaciones de políticas académicas, dispositivos, borradores, seguridad y rendimiento. La lista anterior conserva las decisiones y dependencias de implementación.
+
+<details>
+<summary>Lista anterior de 30 puntos y contexto técnico completo</summary>
+
+La lista anterior y las revisiones fechadas se conservan como referencia. Para elegir el siguiente cambio, usa la tabla de «Por dónde empezar».
+
+## Lista anterior
+
+| N.º | Tarea | Descripción | Dependencia, cuando aplica |
+| --- | --- | --- | --- |
+| 1 | Habilitar el acceso institucional y los permisos | Conectar S4 al inicio de sesión real, aplicar los roles por ámbito y comprobar quién guarda, cierra o firma cada evaluación. | Institución y responsable de `auth/` en el repositorio común. |
+| 2 | Revisar la seguridad y proteger los datos personales | Revisar permisos del servidor, validación de entradas y mensajes de error. Sustituir por ejemplos los datos reales en las plantillas Word y PDF del repositorio y retirar los temporales de Word. | |
+| 3 | Confirmar y validar la rúbrica vigente | Acordar qué versión de Proyecto Integrador corresponde a cada carrera, modalidad y período. En la base de uso, verificar la asignación, dejar una sola versión aplicable por ámbito y comprobar qué pasa con los trabajos DEV ya evaluados y los que pueden reasignarse. | Coordinación y autoridades de la facultad. |
+| 4 | Cerrar la regla institucional de redondeo | Confirmar por escrito cómo tratar las cifras que exceden cuatro decimales y en qué períodos se aplica la regla en pasos. Según lo acordado, completar la configuración, las pruebas, la trazabilidad y la documentación normativa. | Coordinación y autoridades de la facultad. |
+| 5 | Cerrar los contratos con S2, S3 e identidad | Documentar identidad, creación de trabajos y estudiantes, consulta de historial y resultados, uso de la tabla antigua `s3.defensa` y señal de trabajo terminado para las consultas históricas. | Equipos de S2, S3 e identidad. Paso 2, D-05 a D-08. |
+| 6 | Integrar S4 con el repositorio común | Trasladar los cambios de S4 mediante PR revisados, coordinar los archivos compartidos y comunicar las dependencias nuevas de Capacitor para el visor de PDF. | Responsable de integración. Paso 5. |
+| 7 | Preparar el ambiente de aceptación | Publicar con HTTPS. En bases existentes, aplicar y comprobar las migraciones y scripts de la [guía de instalación](instalacion/local.md), incluido el umbral de aprobación y las políticas académicas vigentes. | Responsable de despliegue. [Preparación del ambiente](PRUEBAS-Y-PLAN-DE-ACEPTACION.md#aceptación-funcional-e-institucional). |
+| 8 | Validar el flujo completo de aceptación | Automatizar PA-02 a PA-18 con datos propios de E2E. Incluir asignación de rúbrica, cierre escrito y oral, cálculo, actas, finalización y recuperación de borradores. Repetir las mediciones de rendimiento en aceptación. | Ambiente de aceptación. RNF-17, S4-17 y [prueba de carga](validacion-rnf-03-carga.md). [Aceptación funcional](PRUEBAS-Y-PLAN-DE-ACEPTACION.md#aceptación-funcional-e-institucional). |
+| 9 | Validar correcciones de notas cerradas | Probar una solicitud con evaluación cerrada, sin acta archivada y con el trabajo sin finalizar. Confirmar quién tramita la corrección, cuándo exige evidencia y cómo se gestiona externamente un acta emitida. | Coordinación y autoridades de la facultad. [PA-17](PRUEBAS-Y-PLAN-DE-ACEPTACION.md#casos-del-paso-1). |
+| 10 | Validar las políticas académicas de cada ámbito | Probar las configuraciones ya disponibles para reemplazos por etapa, convocatorias por reprobación, etapas personalizadas y excepciones de programación y cierre. Verificar la trazabilidad y que la presidencia no agregue una tercera nota. | [Configuración general](configuracion-general.md) y Coordinación. [Políticas por ámbito](PRUEBAS-Y-PLAN-DE-ACEPTACION.md#comprobaciones-que-acompañan-el-recorrido). |
+| 11 | Validar fechas, horas y salas del Cronograma | Impedir fechas pasadas, admitir horas entre 06:00 y 23:00, validar en pantalla y servidor, y avisar si la sala está ocupada antes de guardar. | [D-01](PRUEBAS-Y-PLAN-DE-ACEPTACION.md#pruebas-antes-de-actualizar-la-demo) y [PA-08](PRUEBAS-Y-PLAN-DE-ACEPTACION.md#casos-del-paso-1). |
+| 12 | Confirmar el contenido y la escala de las actas oficiales | Confirmar códigos académicos, origen de los datos que debe completar Genares y plantilla PAT por período. Probar la escala y la nota en letras en las actas y mostrar la escala correspondiente en los listados que mezclen períodos. Mantener los campos manuales acordados en el plan del núcleo. | Institución, Coordinación y equipos que provean los datos. [PA-18](PRUEBAS-Y-PLAN-DE-ACEPTACION.md#casos-del-paso-1). |
+| 13 | Completar el cierre de calificación para el tribunal | Mostrar al cerrar la oral la nota del miembro, el estado de los demás, el PDF y el acceso al siguiente estudiante. Mostrar la nota consolidada y el acta cuando estén listas. Dar visibilidad a las evaluaciones pendientes y facilitar el cierre de la escrita antes de la defensa. | Ver «Al terminar de calificar y nota final del tribunal». [D-02](PRUEBAS-Y-PLAN-DE-ACEPTACION.md#pruebas-antes-de-actualizar-la-demo). |
+| 14 | Probar la APK con tribunales en dispositivos reales | Revisar desplazamiento, gestos simultáneos, rueda de notas, menú y apertura de PDF en Android. Comprobar el caso sin lector PDF y los enlaces antiguos de rúbricas. Probar también la interfaz web en iPad. | Tribunales y ambiente de aceptación. [APK, web y dispositivos](PRUEBAS-Y-PLAN-DE-ACEPTACION.md#comprobaciones-que-acompañan-el-recorrido). |
+| 15 | Completar el trabajo sin conexión | Descargar y actualizar la agenda, las rúbricas y los trabajos asignados. Medir el tamaño, descargar los PDF de tesis bajo demanda y probar la sincronización ante cambios de tribunal o sesión. Mantener el cierre con confirmación del servidor. | Acordar con la institución el almacenamiento, el cifrado y el borrado al cerrar sesión. [PA-09 a PA-13](PRUEBAS-Y-PLAN-DE-ACEPTACION.md#casos-del-paso-1). |
+| 16 | Preparar la APK exclusiva del tribunal | Darle una entrada con agenda, evaluaciones y recuperación de borradores, reutilizando las pantallas de S4. | Paso 4, S4-15. |
+| 17 | Corregir los estados y la búsqueda del Cronograma | Mostrar y filtrar «Programada», «En curso o pendiente» y «Cancelada» según la hora. Retirar estados sin resultados y el aviso «Sin inicio real registrado». Permitir buscar por sala. | |
+| 18 | Corregir el detalle de Modalidad | Aceptar identificadores válidos de PostgreSQL, como en Carreras, y comprobar que abren las modalidades de prueba. | Ver «Errores encontrados». |
+| 19 | Simplificar Mis evaluaciones | Agrupar por trabajo, estudiantes y tribunal. Mostrar las acciones disponibles, explicar los bloqueos y filtrar por evaluaciones pendientes o cerradas por etapa. Revisar con el tribunal que el formulario, el total y los indicadores faltantes se entiendan en los cambios recientes. | Probar en móvil, tablet y escritorio. [Pruebas con el tribunal](PRUEBAS-Y-PLAN-DE-ACEPTACION.md#comprobaciones-que-acompañan-el-recorrido). |
+| 20 | Mostrar nombres y estados legibles | Usar títulos, nombres de estudiantes y versiones de rúbrica donde aparecen identificadores internos. Unificar nombres del menú, títulos, rutas, estados y mensajes que hoy usan términos técnicos. | Ver la revisión de UX/UI. |
+| 21 | Mejorar la edición, los filtros y el PDF del Cronograma | Editar desde la lista, buscar trabajos habilitados, alinear los campos, añadir filtros rápidos, limpiar filtros y ordenar por fecha y hora. Aplicar los mismos filtros y orden al PDF. | |
+| 22 | Completar los datos de la rúbrica en PDF | Guardar la letra explícita de cada categoría y usarla en el PDF. Revisar si la línea de fuente debe configurarse por versión y comprobar la presentación de la escala en los documentos. | Ver el plan del núcleo y las diferencias de plantilla. |
+| 23 | Dar acceso directo a rúbricas y documentos | Facilitar el acceso al PDF desde el expediente, Mis evaluaciones, Coordinación y Secretaría. Confirmar qué se muestra en Resultados y en Documentos, retirar bloques duplicados y revisar los nombres de descarga al usar el visor. | El nombre al guardar desde el visor depende del navegador y del acceso institucional. |
+| 24 | Mejorar Inicio, navegación y filtros generales | Dar jerarquía a Inicio, facilitar «Volver» y el acceso a consultas, reducir avisos repetidos, simplificar los filtros de Trabajos y ajustar detalles visuales de formularios y listados. | Probar a 360, 768 y 1440 px. Acordar cualquier cambio de la insignia de visibilidad. [Pruebas de interfaz](PRUEBAS-Y-PLAN-DE-ACEPTACION.md#comprobaciones-que-acompañan-el-recorrido). |
+| 25 | Organizar las entregas y automatizar las comprobaciones | Fijar la fecha de entrega o de la primera sustentación. Crear o actualizar las tareas S4-01 a S4-17, organizar el tablero y configurar GitHub para compilar y probar cada PR. | Paso 5, sección 4.1. |
+| 26 | Mantener la demostración al día | Verificar que la rama `demo/accesos-por-rol` incluya los avances que se mostrarán y que los usuarios de prueba puedan recorrer el flujo previsto. | [Usuarios de prueba](demo-usuarios.md). [Pruebas antes de actualizar la demo](PRUEBAS-Y-PLAN-DE-ACEPTACION.md#pruebas-antes-de-actualizar-la-demo). |
+| 27 | Actualizar la documentación de uso e instalación | Preparar un manual breve para docentes y coordinación sobre calificación, cierre, modo sin conexión y PDF. Añadir `s4-asignacion-rubrica-proceso.sql` a la tabla de scripts del README y documentar el cálculo con ejemplos. | Para el redondeo, usar la regla institucional confirmada. |
+| 28 | Actualizar la evaluación de calidad | Registrar los resultados de seguridad, pruebas con usuarios y mediciones en aceptación y actualizar [calidad-iso-25010.md](calidad-iso-25010.md). | Resultados de las pruebas y revisión de seguridad. [Calidad y entrega](PRUEBAS-Y-PLAN-DE-ACEPTACION.md#comprobaciones-que-acompañan-el-recorrido). |
+| 29 | Confirmar si se requieren correos automáticos | Acordar si los avisos por correo entran en el alcance y en qué eventos se enviarían. | Coordinación. |
+| 30 | Evaluar la importación de rúbricas desde Word | Si hay tiempo, leer categorías, indicadores y puntos, abrir el formulario existente con los datos y guardar la versión revisada como borrador. | La opción «Nueva versión basada en…» ya está disponible. |
 
 ## En pocas palabras
 
@@ -15,14 +124,7 @@ Las funciones de S4 están hechas y probadas en local:
 - seguimiento, documentos PDF y auditoría;
 - la app del tribunal para Android.
 
-Lo que falta:
-
-- Revisar con tribunales la UX de la APK en celular y tablet: desplazamiento, gestos simultáneos, precisión de la rueda y visibilidad del menú durante una sustentación.
-
-- probar todo de principio a fin;
-- mejorar la experiencia de uso;
-- llevar S4 al repositorio común;
-- conectarlo con los usuarios reales de la institución.
+Las secciones siguientes conservan los detalles técnicos y las decisiones de las revisiones anteriores. Consulta la tabla para ver el orden de trabajo y la [guía de Configuración general](configuracion-general.md) para conocer las opciones ya implementadas.
 
 ## Plan del núcleo: rúbricas y calificación (decidido el 16/11/2026)
 
@@ -166,36 +268,6 @@ Orden de trabajo:
 
 **Descartado:** subir el PDF de la rúbrica y dibujar encima los campos a mano. Exigiría construir un editor visual de PDF dentro del sistema, sería engorroso para coordinación y se rompería con cualquier cambio de formato.
 
-## 1. Se puede hacer ya
-
-| Tarea | Qué hay que hacer |
-| --- | --- |
-| **App solo para el tribunal** (Paso 4, tarea S4-15) | Hoy la APK es la web completa: en el teléfono se ven Rúbricas, Auditoría, Seguimiento… El Paso 4 pide una entrada propia (`frontend/src/apps/tribunal/`) con solo lo del tribunal: su agenda, sus evaluaciones y la recuperación de borradores. Debe reutilizar las pantallas y reglas del módulo S4, no copiarlas. |
-| **Corregir el estado y los filtros del Cronograma** | Desde que se quitaron «Iniciar» y «Finalizar» sustentación, una sesión solo puede estar «Programada» o «Cancelada», y el Cronograma muestra ese estado guardado. Por eso una sesión que ya empezó sigue diciendo «Programada», mientras que en Trabajos el mismo trabajo sí aparece como «Sustentación pendiente». Hay que corregir tres cosas: <br>1. Mostrar y filtrar por el estado según la hora: «Programada» antes de empezar, «En curso o pendiente» después, y «Cancelada». <br>2. Quitar del filtro «En sustentación» y «Finalizadas», que hoy nunca dan resultados, y el texto «Sin inicio real registrado». <br>3. Que el buscador encuentre también por sala. <br>Son cambios pequeños, dentro del módulo S4. |
-| **Mejorar la experiencia y la interfaz** | Ver las secciones 3 y 4. Es lo más visible para quien use el sistema. |
-| **Errores de la revisión del 16/11** | El detalle de Modalidad falla con los datos de prueba, la rúbrica oficial 5 + 5 no se puede crear y el Cronograma acepta fechas pasadas. Ver la sección 4. |
-| **Escalas configurables** | Que los puntos de cada etapa y la escala final salgan de la versión de rúbrica y de la configuración académica, no de un 10 fijo en el código. Ver la sección 4. |
-| **Organizar el trabajo en GitHub** (Paso 5) | Todavía no hay issues, tablero ni solicitudes de integración (PR). Todo está en una sola rama. Hay que crear las tarjetas S4-01 a S4-17 (su estado está en el Paso 5, sección 4.1) y trabajar con una rama por cambio y PR revisado por otra persona. |
-| **Comprobación automática en GitHub** (CI) | Que cada PR compile y pase las pruebas solo, sin depender de que alguien lo haga a mano. |
-| **Calidad según ISO/IEC 25010** | Ver [calidad-iso-25010.md](calidad-iso-25010.md). La más débil es la seguridad; faltan además las pruebas con usuarios reales y las mediciones en el ambiente de aceptación. Hay que actualizar el estado de cada característica cuando cambie algo. |
-| **Pruebas completas de aceptación** (RNF-17, tarea S4-17) | Automatizar los escenarios PA-02 a PA-18 del Paso 1 (sección 9) contra el sistema funcionando de verdad. Hoy hay unas 560 pruebas automáticas, pero cada una prueba una pieza suelta. Sugerencia: usar datos de prueba propios (por ejemplo, con el prefijo «E2E») y ocultarlos al terminar. |
-| **Revisión de seguridad** | Revisar el servidor de S4: permisos, datos que se aceptan y mensajes de error. |
-| **Completar el README** | Añadir `s4-asignacion-rubrica-proceso.sql` a la tabla de scripts del `README.md` principal. El orden completo ya está en PRIMEROS-PASOS.md. |
-
-## 2. Depende de otras personas
-
-| Tarea | Qué falta | Con quién |
-| --- | --- | --- |
-| **Usuarios reales y permisos** | Hoy se entra con una identidad de prueba que lo ve todo. Falta el inicio de sesión institucional, los roles y que cada persona vea solo su carrera. Mientras no exista, el guardado y el cierre de evaluaciones solo funcionan en el modo de pruebas, y no se comprueba quién firma. | Institución y responsable del repositorio común (la carpeta `auth/` es compartida). |
-| **Llevar S4 al repositorio común** | Hoy esta rama es una aplicación independiente. Hay que pasar solo las carpetas de S4, sin reemplazar archivos compartidos, mediante solicitudes de integración revisadas (Paso 5). | Responsable de integración. |
-| **Actas oficiales** | Las actas en PDF se generan, pero sin los códigos académicos reales. | Institución. |
-| **Nota mínima** | 70 % de la escala. El resultado publicado se compara con el umbral. La migración 005 convierte el valor histórico; la emisión sigue usando el flujo de documentos internos. | Falta ejecutar la migración en la base de uso. |
-| **Trabajos terminados** | Confirmar si S2 cambia el estado de una asignación cuando el trabajo termina, para la consulta del historial. | Equipo de S2. |
-| **Correos automáticos** | No están en los requisitos aprobados. Hay que confirmar si se piden. | Coordinación. |
-| **Acuerdos con otros equipos** (Paso 2, D-05 a D-08) | Cerrar por escrito: <br>· cómo llega la identidad; <br>· quién crea los trabajos y sus estudiantes; <br>· qué parte del historial lee S3; <br>· si S3 consultará los resultados de S4; <br>· qué se hace con la tabla antigua `s3.defensa`. <br>Conviene guardarlos en `docs/contracts/`. | Equipos de S2 y S3, e identidad. |
-| **Respuestas de las autoridades** | Quién autoriza las correcciones y con qué documento, de dónde salen los datos de las actas, qué acta va con cada período, la regla de redondeo en pasos y el modo sin conexión. Ver la sección 4, «Preguntas para las autoridades». | Coordinación y autoridades de la facultad. |
-| **Ambiente de aceptación** | Publicar el sistema con HTTPS, repetir ahí la prueba de rendimiento y probar en tablet Android e iPad. | Responsable de despliegue. |
-
 ## 3. Experiencia e interfaz (UX/UI)
 
 Observaciones de revisar las pantallas principales a 1440 px. La accesibilidad básica ya se corrigió; ver RNF-14 en [estado-paso-1.md](estado-paso-1.md).
@@ -234,7 +306,7 @@ Observaciones de revisar las pantallas principales a 1440 px. La accesibilidad b
 
 ## 4. Revisión de pantallas (16/11/2026)
 
-Observaciones de Josué al probar el sistema, revisadas contra el código. Ninguna está hecha todavía.
+Observaciones de Josué al probar el sistema el 16/11/2026. Las notas fechadas documentan los cambios posteriores, y la tabla inicial recoge lo que falta.
 
 ### Errores encontrados
 
@@ -266,7 +338,7 @@ Observaciones de Josué al probar el sistema, revisadas contra el código. Ningu
    - ordenar por fecha y hora, en orden ascendente o descendente.
 7. **PDF del cronograma** con los mismos filtros y el mismo orden que la tabla. Hoy respeta carrera, período, estado y búsqueda, pero no tendrá los filtros nuevos.
 8. **Botón «Borrar filtros»**, en el Cronograma y en todas las pantallas con filtros.
-9. Lo ya anotado en la sección 1: el estado según la hora, quitar las opciones de estado que no dan resultados y buscar por sala.
+9. Mostrar el estado según la hora, retirar las opciones de estado sin resultados y buscar por sala. Ver la tarea «Corregir los estados y la búsqueda del Cronograma».
 
 ### Mis evaluaciones
 
@@ -331,15 +403,14 @@ Observaciones de Josué al probar el sistema, revisadas contra el código. Ningu
      - los enlaces antiguos `/rubrica/…` (`PaginaImpresionRubrica.jsx`) siguen yendo a la URL del PDF y en la APK no funcionan. Ningún botón actual lleva ahí.
    - **Nombre al descargar desde el visor:** el servidor ya envía el nombre del estudiante, pero el visor puede proponer otro (ver «Aviso» en el plan del núcleo).
    - **Documentos:** un enlace con trabajo, estudiante y miembro ya no abre la rúbrica solo (el navegador lo bloquearía); deja todo seleccionado para pulsar «Visualizar rúbrica».
-   - Lo mismo en Coordinación y Secretaría con «Documentos de Estudiante…».
+   - Coordinación y Secretaría mantienen el enlace a Documentos para emitir actas y consultar vistas previas. Las rúbricas y las actas archivadas se abren directamente desde sus propios botones.
 
-   **Falta:** lo mismo en Coordinación y Secretaría con «Documentos de Estudiante…», que deben generar y mostrar el PDF directamente.
-2. **La rúbrica en PDF debe poder verse siempre:** vacía si aún no hay notas, y con las notas que existan cuando las haya. Hoy, sin evaluaciones, solo aparece «Sin evaluaciones · SIN_EVALUACION».
-3. **Ver la rúbrica de cada estudiante es lo más importante** y hoy cuesta llegar a ella. Debe estar a un clic desde el expediente y desde Mis evaluaciones.
+2. **Rúbrica PDF antes de calificar.** Al haber una versión de rúbrica fijada y un tribunal confirmado, el PDF muestra la estructura de la rúbrica y los puntajes de las etapas cerradas. Las casillas de las demás etapas aparecen vacías.
+3. **Rúbrica de cada estudiante.** El PDF se abre desde el expediente y desde Mis evaluaciones. Mis evaluaciones muestra el acceso para los puestos devueltos por la asignación de cada estudiante.
 4. **Diferencia entre Resultados y Documentos.** Propuesta, por confirmar:
    - Resultados = notas;
    - Documentos = consulta de los PDF de **un estudiante concreto**.
-5. **Quitar de Resultados (pantalla Consulta) los bloques «Auditoría de cambios» y «Documentos archivados».** Se repiten con Auditoría › Historial de cambios y con Documentos.
+5. **Resultados (pantalla Consulta).** Los bloques de auditoría y documentos archivados se retiraron de esta pantalla. Se consultan desde Auditoría y Documentos.
 6. **Textos de estado** como `SIN_EVALUACION`: mostrarlos legibles («Sin evaluación»).
 
 ### Rúbricas
@@ -419,7 +490,7 @@ Así un cambio de año es solo una versión nueva de la rúbrica. Ver «Si la no
   1. se promedian las notas de los miembros en cada etapa;
   2. cada etapa pesa según su porcentaje;
   3. el resultado se presenta redondeado a 2 decimales.
-- Al cerrar la oral, hoy solo aparece el texto «Evaluación cerrada en PostgreSQL». No se muestra la nota ni se ofrece el PDF.
+- Antes, al cerrar la oral solo aparecía el texto «Evaluación cerrada en PostgreSQL». Ahora se abre el resumen con la nota confirmada, el estado del tribunal y la rúbrica PDF.
 - Todos los PDF se descargan con el nombre `documento.pdf`.
 
 **Propuesta para agilizar** (aprobada por Josué el 16/11/2026, junto con el nombre de los PDF por cédula):
@@ -429,8 +500,8 @@ Así un cambio de año es solo una versión nueva de la rúbrica. Ver «Si la no
    - los botones **Generar mi rúbrica PDF**, **Siguiente estudiante** y **Volver**.
 
    La rúbrica de cada miembro **ya se puede generar en cuanto él cierra**, porque no depende de los demás.
-2. **Cuando cierra el último miembro**, la misma ventana muestra la **nota final** del estudiante y el botón **Generar acta PDF**.
-3. **Estado casi en tiempo real** del otro miembro: la pantalla consulta cada pocos segundos mientras se espera, igual que ya hace la sincronización de borradores cada 20 s. No hace falta tecnología nueva.
+2. **Cuando el servidor confirma el resultado consolidado**, la ventana muestra la **nota final** y abre la sección de Documentos del estudiante. Allí se elige el formato y se genera o reimprime el acta con el permiso correspondiente.
+3. **Actualización del tribunal.** El resumen consulta el expediente cada cinco segundos mientras está abierto y falta el resultado. El usuario puede seguir con el resto de la evaluación.
 4. **Cerrar la escrita antes del día de la defensa.** Es la revisión del documento. Si ya está cerrada, el día de la sustentación solo queda la oral y la nota final sale en cuanto el último miembro termina.
 5. **Lista de lo que falta** para el presidente del tribunal o Secretaría, por ejemplo «Falta: Miembro 2 · oral de Juan Pérez», con avisos dentro del sistema. Los avisos por correo están por confirmar (ver AGENTS.md).
 
@@ -545,7 +616,7 @@ Ya existe: Auditoría › Solicitudes de corrección.
 
 ## 6. Otros puntos a tener en cuenta (16/11/2026)
 
-Riesgos y preguntas que salieron al repasar el plan del núcleo. No están resueltos.
+Riesgos y preguntas registrados al repasar el plan del núcleo. La tabla inicial incorpora las comprobaciones y decisiones que siguen pendientes.
 
 ### Pueden bloquear el plan del núcleo
 
@@ -590,3 +661,5 @@ Riesgos y preguntas que salieron al repasar el plan del núcleo. No están resue
 ### Organización
 
 12. **Poner una fecha límite.** El plan del núcleo tiene orden, pero no fechas. Con la fecha de entrega o de la primera sustentación real se sabe qué es obligatorio y qué queda para si hay tiempo. Por ahora, los pasos 1 y 2 del plan son los imprescindibles.
+
+</details>

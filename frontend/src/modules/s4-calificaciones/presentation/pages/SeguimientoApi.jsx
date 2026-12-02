@@ -1,12 +1,16 @@
 import { useMemo, useState } from 'react';
-import { ArrowRight, RefreshCw, Search } from 'lucide-react';
-import { Link } from 'react-router-dom';
-import { AlertaInstitucional, EncabezadoPagina, EstadoVacio, InsigniaEstado, InsigniaEstadoRegistro } from '../components/interfaz';
+import { ArrowRight, CalendarDays, ClipboardCheck, FileText, RefreshCw, Search } from 'lucide-react';
+import { Link, useSearchParams } from 'react-router-dom';
+import { AlertaInstitucional, EncabezadoPagina, EnlaceConsulta, EstadoVacio, InsigniaEstado, InsigniaEstadoRegistro } from '../components/interfaz';
 import { usarActasPaginadasApi, usarResumenSeguimientoApi, usarSeguimientoTrabajosApi } from '../hooks/usarSeguimientoApi';
 import { usarPaginaTrabajosApi } from '../hooks/usarTrabajosApi';
 import { usarValorDiferido } from '../hooks/usarValorDiferido';
 import { Paginador } from '../components/Paginador';
 import { SelectorPeriodo } from '../components/SelectorPeriodo';
+import { BotonDocumentoPdf } from '../components/BotonPdf';
+import { RubricasPdfEstudiante } from '../components/RubricasPdfEstudiante';
+import { ModalFormularioCatalogo } from '../components/ModalFormularioCatalogo';
+import { CalendarioProgramacionesInicio } from '../components/CalendarioProgramacionesInicio';
 import { usarCarrerasApi } from '../hooks/usarCarrerasApi';
 import { usarAuditoriaApi } from '../hooks/usarAuditoriaApi';
 import {
@@ -18,6 +22,7 @@ import {
   obtenerConsolidacion,
   obtenerResultadoEstudiante,
 } from '../../domain/seguimientoAcademico';
+import { codigoVisibleTrabajo, estadoAcademicoLegible, referenciaTrabajo } from '../../domain/etiquetasAcademicas';
 import './seguimientoApi.css';
 
 function Cargando({ texto = 'Cargando información…' }) {
@@ -40,13 +45,20 @@ function EstadoNoDisponible({ recurso, texto = 'La consulta no está disponible 
   return <p className="seguimiento-api-unavailable"><strong>{texto}</strong>{recurso?.mensaje ? ` ${recurso.mensaje}` : ''}</p>;
 }
 
-function Indicador({ etiqueta, valor, detalle }) {
+function Indicador({ etiqueta, valor, detalle, icono: Icono, tono, alAbrir, cargando }) {
+  const Tarjeta = alAbrir ? 'button' : 'article';
   return (
-    <article className="seguimiento-api-metric">
-      <span>{etiqueta}</span>
+    <Tarjeta className={`seguimiento-api-metric${tono ? ` inicio-indicador-${tono}` : ''}`}
+      {...(alAbrir ? { type: 'button', 'aria-haspopup': 'dialog', 'aria-disabled': cargando || undefined,
+        onClick: cargando ? undefined : alAbrir } : {})}>
+      <span className={alAbrir ? 'inicio-indicador-etiqueta' : undefined}>
+        {Icono && <Icono size={19} aria-hidden="true" />}
+        <span>{etiqueta}</span>
+        {alAbrir && <ArrowRight className="inicio-indicador-flecha" size={16} aria-hidden="true" />}
+      </span>
       <strong>{valor}</strong>
       {detalle && <small>{detalle}</small>}
-    </article>
+    </Tarjeta>
   );
 }
 
@@ -69,7 +81,11 @@ function ResumenActas({ actas, recargar, alCambiarPagina }) {
             <td data-label="Estudiante">{acta.estudiante}</td>
             <td data-label="Carrera y período">{acta.carrera} · {acta.periodo}</td>
             <td data-label="Nota registrada">{acta.notaFinal ?? 'No registrada'}</td>
-            <td data-label="Documento"><Link className="button button-outline" to="/documentos">Abrir Documentos</Link></td>
+            <td data-label="Documento">
+              <BotonDocumentoPdf ruta={`/actas/${encodeURIComponent(acta.id)}/pdf`} etiqueta={`Abrir acta PDF ${acta.numero}`}>
+                Abrir acta PDF
+              </BotonDocumentoPdf>
+            </td>
           </tr>
         ))}</tbody>
       </table>
@@ -172,7 +188,7 @@ function Programacion({ trabajo }) {
   return (
     <span>
       {fechaApi(trabajo.programacion.fechaProgramada)} · {trabajo.programacion.horaProgramada}<br />
-      {trabajo.programacion.sala} · {trabajo.programacion.estado}
+      {trabajo.programacion.sala} · {estadoAcademicoLegible(trabajo.programacion.estado)}
     </span>
   );
 }
@@ -181,15 +197,19 @@ function EnlacesEstudiante({ trabajo, estudiante, porTrabajo }) {
   const consolidacion = obtenerConsolidacion(porTrabajo, trabajo.id);
   const resultado = obtenerResultadoEstudiante(porTrabajo, trabajo.id, estudiante.id);
   return (
-    <div className="seguimiento-api-links">
-      {consolidacion && resultado && (
-        <Link className="button button-outline" to={`/resultados/${trabajo.id}/${estudiante.id}`}>
-          Ver resultado de {nombrePersona(estudiante)}
+    <div className="seguimiento-api-estudiante-acciones">
+      <strong>{nombrePersona(estudiante)}</strong>
+      <RubricasPdfEstudiante trabajo={trabajo} estudiante={estudiante} />
+      <div className="seguimiento-api-links">
+        {consolidacion && resultado && (
+          <EnlaceConsulta className="button button-outline" to={`/resultados/${trabajo.id}/${estudiante.id}`}>
+            Ver resultado
+          </EnlaceConsulta>
+        )}
+        <Link className="button button-outline" to={`/documentos?trabajoId=${encodeURIComponent(trabajo.id)}&estudianteId=${encodeURIComponent(estudiante.id)}`}>
+          Documentos
         </Link>
-      )}
-      <Link className="button button-outline" to={`/documentos?trabajoId=${encodeURIComponent(trabajo.id)}&estudianteId=${encodeURIComponent(estudiante.id)}`}>
-        Documentos de {nombrePersona(estudiante)}
-      </Link>
+      </div>
     </div>
   );
 }
@@ -204,7 +224,7 @@ function AvisoConsolidacion({ recurso, alReintentar }) {
 /** Trabajos por página en Secretaría, Coordinación y Consulta; solo esos se consolidan. */
 export const SEGUIMIENTO_POR_PAGINA = 25;
 export const ACTAS_POR_PAGINA = 10;
-const EXPEDIENTES_RECIENTES = 8;
+const EXPEDIENTES_POR_PAGINA = 8;
 
 /** Código de periodo para filtrar actas: el elegido o el aplicado por el servidor; `TODOS` no filtra. */
 export function periodoParaActas(periodoElegido, periodoServidor) {
@@ -226,63 +246,186 @@ function ResultadoParcial({ resumen }) {
   return <p role="status" className="seguimiento-api-unavailable">Algunos resultados no pudieron consultarse. El conteo incluye solo los trabajos que respondieron.</p>;
 }
 
+function TrabajosDelIndicador({ periodo, carrera, estado, mostrarModal }) {
+  const [texto, establecerTexto] = useState('');
+  const [pagina, establecerPagina] = useState(1);
+  const buscar = usarValorDiferido(texto.trim());
+  const consulta = usarPaginaTrabajosApi({ periodo, pagina, limite: EXPEDIENTES_POR_PAGINA, buscar, ...(carrera && { carrera }), ...(estado && { estado }) });
+  const consultando = texto.trim() !== buscar || consulta.actualizando;
+
+  function cambiarBusqueda(evento) {
+    establecerTexto(evento.target.value);
+    establecerPagina(1);
+  }
+
+  const listado = (
+    <>
+      <div className="field inicio-detalle-busqueda">
+        <label htmlFor="inicio-detalle-buscar"><Search size={16} aria-hidden="true" /> Buscar expedientes</label>
+        <input id="inicio-detalle-buscar" className="input" type="search" value={texto} onChange={cambiarBusqueda} placeholder="Título del trabajo o nombre del estudiante" />
+      </div>
+      {consultando ? <Cargando texto="Buscando expedientes…" />
+        : consulta.estado === 'cargando' ? <Cargando texto="Cargando expedientes…" />
+          : consulta.estado === 'error' ? <ErrorRecurso recurso={consulta} alReintentar={consulta.recargar} nombre="los expedientes" />
+            : !consulta.trabajos.length && <p role="status">{buscar ? 'No se encontraron expedientes para esta búsqueda.'
+              : estado ? 'No hay trabajos en este estado para el período seleccionado.' : 'No hay trabajos para este período.'}</p>}
+      {consulta.trabajos.length > 0 && (
+        <ul className="inicio-detalle-expedientes" aria-label="Expedientes del indicador" aria-busy={consultando}>
+          {consulta.trabajos.map((trabajo) => (
+            <li key={trabajo.id}>
+              <div><strong>{referenciaTrabajo(trabajo)}</strong><small>{etiquetaEstadoTrabajo(trabajo.estado)}</small></div>
+              <EnlaceConsulta className="button button-outline" to={`/trabajos/${trabajo.id}`} vistaIndependiente>Abrir expediente</EnlaceConsulta>
+            </li>
+          ))}
+        </ul>
+      )}
+    </>
+  );
+
+  return mostrarModal(listado, (
+    <Paginador paginacion={consulta.paginacion} alCambiar={establecerPagina} deshabilitado={consultando} etiqueta="Páginas de expedientes del indicador" />
+  ));
+}
+
+function DetalleIndicadorInicio({ detalle, datos, alCerrar }) {
+  const esTrabajo = detalle.tipo === 'trabajos';
+  const esAgenda = detalle.tipo === 'agenda';
+  const { carrera, estado, cantidad } = detalle;
+  const periodo = datos.periodo;
+  const titulo = estado ? etiquetaEstadoTrabajo(estado)
+    : esTrabajo ? 'Trabajos registrados' : esAgenda ? 'Sustentaciones programadas' : 'Resultados completos';
+  const total = cantidad ?? (esTrabajo ? datos.trabajos.total : esAgenda ? datos.programaciones : datos.resultados.completos);
+  const rutaTrabajos = `/trabajos?${new URLSearchParams({ periodo, ...(carrera && { carrera: carrera.codigo }), ...(estado && { estado }) })}`;
+  const rutaCronograma = carrera ? `/cronograma?${new URLSearchParams({ carreraId: carrera.id })}` : '/cronograma';
+  const destino = esTrabajo ? rutaTrabajos : esAgenda ? rutaCronograma : '/consulta';
+  const etiquetaDestino = esTrabajo ? 'Ver trabajos' : esAgenda ? 'Abrir cronograma' : 'Consulta e historial';
+
+  function mostrarModal(contenido, paginador) {
+    return (
+      <ModalFormularioCatalogo abierto titulo={titulo} etiquetaSeccion={estado ? 'Estados de trabajos' : 'Resumen del período'} className="inicio-detalle-modal" alCerrar={alCerrar}
+        descripcion={carrera?.nombre}
+        acciones={<>
+          {paginador}
+          <div className="inicio-detalle-botones">
+            <button className="button button-outline" type="button" onClick={alCerrar}>Cerrar</button>
+            <Link className="button button-primary" to={destino} onClick={alCerrar}>{etiquetaDestino}</Link>
+          </div>
+        </>}>
+        <dl className="inicio-detalle-cifras">
+          <div><dt>Período académico</dt><dd>{periodo === 'TODOS' ? 'Todos los períodos' : periodo}</dd></div>
+          <div><dt>{esAgenda ? 'Sesiones registradas' : esTrabajo ? 'Trabajos' : 'Resultados individuales'}</dt><dd>{total}</dd></div>
+          {!esTrabajo && !esAgenda && <div><dt>Trabajos consultados</dt><dd>{datos.resultados.trabajosConsultados}</dd></div>}
+        </dl>
+        {contenido}
+      </ModalFormularioCatalogo>
+    );
+  }
+
+  if (esTrabajo) return <TrabajosDelIndicador periodo={periodo} carrera={carrera?.codigo} estado={estado} mostrarModal={mostrarModal} />;
+
+  return mostrarModal(esAgenda
+    ? <p>El total cuenta las sesiones de sustentación registradas para los trabajos visibles en el período. En el cronograma puedes consultar sus fechas, horas, salas y tribunales.</p>
+    : <>
+      <p>Se cuenta un resultado por estudiante cuando reúne sus evaluaciones requeridas. En Consulta e historial puedes abrir su resultado individual.</p>
+      {datos.resultados.trabajosConError > 0 && <p role="status">{datos.resultados.trabajosConError} trabajos no pudieron consultarse.</p>}
+    </>);
+}
+
 export function DashboardSeguimientoApi() {
   const { carreras } = usarCarrerasApi();
-  const [periodo, establecerPeriodo] = useState(null);
-  const resumen = usarResumenSeguimientoApi(periodo);
-  const recientes = usarPaginaTrabajosApi({ pagina: 1, limite: EXPEDIENTES_RECIENTES, ...(periodo ? { periodo } : {}) });
+  const [detalle, establecerDetalle] = useState(null);
+  const [parametros, establecerParametros] = useSearchParams();
+  const periodo = parametros.get('periodo')?.slice(0, 20) || null;
+  const carrera = carreras.find(({ codigo }) => codigo === parametros.get('carrera'));
+  const filtrosTrabajos = new URLSearchParams({ ...(periodo && { periodo }), ...(carrera && { carrera: carrera.codigo }) });
+  const rutaTrabajos = filtrosTrabajos.size ? `/trabajos?${filtrosTrabajos}` : '/trabajos';
+  const resumen = usarResumenSeguimientoApi(periodo, carrera?.codigo);
   const datos = resumen.datos;
+  const estados = datos?.trabajos.porEstado ?? [];
+  const maximoPorEstado = Math.max(1, ...estados.map(({ cantidad }) => cantidad));
   const cantidadPorCarrera = new Map((datos?.trabajos.porCarrera ?? []).map(({ codigo, cantidad }) => [codigo, cantidad]));
   // Un indicador por cada carrera registrada en la base, en el orden del catálogo.
   const porCarrera = carreras.map(({ codigo, nombre, id }) => ({ codigo, nombre, id, cantidad: cantidadPorCarrera.get(codigo) ?? 0 }));
+  const totalTodas = (datos?.trabajos.porCarrera ?? []).reduce((total, { cantidad }) => total + cantidad, 0);
+  function cambiarFiltro(clave, valor) {
+    const siguientes = new URLSearchParams(parametros);
+    if (valor) siguientes.set(clave, valor);
+    else siguientes.delete(clave);
+    establecerDetalle(null);
+    establecerParametros(siguientes, { replace: true });
+  }
+  const accesos = (
+    <div className="inicio-resumen-accesos">
+      <Link className="button button-outline" to="/consulta">Consulta e historial</Link>
+      <Link className="button button-primary" to={rutaTrabajos}>Ver trabajos</Link>
+    </div>
+  );
 
   return (
     <div className="seguimiento-api-page dashboard-api-page">
-      <EncabezadoPagina
-        eyebrow="Resumen operativo"
-        title="Resumen operativo"
-        description="Indicadores del avance de los expedientes académicos."
-        breadcrumbs={[{ etiqueta: 'Inicio' }, { etiqueta: 'Dashboard' }]}
-        actions={<><Link className="button button-outline" to="/consulta">Consulta e historial</Link><Link className="button button-primary" to="/trabajos">Ver trabajos</Link></>}
-      />
+      {resumen.estado !== 'listo' && <><h1 className="sr-only">Seguimiento académico</h1>{accesos}</>}
       {resumen.estado === 'cargando' ? <Cargando /> : resumen.estado === 'error' ? <ErrorRecurso recurso={resumen} alReintentar={resumen.recargar} nombre="trabajos" /> : (
         <>
-          <section className="seguimiento-api-section seguimiento-api-filters" aria-label="Período del resumen">
-            <FiltroPeriodo id="dashboard-api-periodo" periodo={periodo} filtros={datos} alCambiar={establecerPeriodo} />
-            <p role="status">{resumen.actualizando ? 'Actualizando…' : `${datos.trabajos.total} trabajo(s)`}</p>
-          </section>
           <ResultadoParcial resumen={resumen} />
           <section className="seguimiento-api-section" aria-labelledby="dashboard-api-total">
-            <h2 id="dashboard-api-total">Trabajos disponibles</h2>
-            <div className="seguimiento-api-metrics">
-              <Indicador etiqueta="Trabajos registrados" valor={datos.trabajos.total} />
-              {porCarrera.map(({ codigo, nombre, id, cantidad }) => (
-                <Indicador key={id} etiqueta={`Trabajos ${codigo}`} valor={cantidad} detalle={nombre} />
-              ))}
-              <Indicador etiqueta="Programaciones" valor={datos.programaciones} detalle={datos.programaciones === 0 ? 'Sin programaciones registradas' : undefined} />
-              <Indicador etiqueta="Resultados completos" valor={datos.resultados.completos} detalle={datos.resultados.estado === 'parcial' ? 'Consulta parcial; revisa el estado por trabajo' : undefined} />
+            <header className="inicio-resumen-cabecera">
+              <h1 id="dashboard-api-total">Resumen del período</h1>
+              <FiltroPeriodo id="dashboard-api-periodo" periodo={periodo} filtros={datos} alCambiar={(valor) => cambiarFiltro('periodo', valor)} />
+            </header>
+            <div className="inicio-resumen-metricas">
+              <div className="seguimiento-api-metrics" aria-busy={resumen.actualizando}>
+                <Indicador etiqueta="Trabajos registrados" valor={datos.trabajos.total} icono={FileText} tono="principal" cargando={resumen.actualizando} alAbrir={() => establecerDetalle({ tipo: 'trabajos' })} />
+                <Indicador etiqueta="Sustentaciones programadas" valor={datos.programaciones} icono={CalendarDays} tono="agenda" cargando={resumen.actualizando} alAbrir={() => establecerDetalle({ tipo: 'agenda' })} />
+                <Indicador etiqueta="Resultados completos" valor={datos.resultados.completos} icono={ClipboardCheck} tono="resultados" cargando={resumen.actualizando} alAbrir={() => establecerDetalle({ tipo: 'resultados' })} />
+              </div>
+              {resumen.actualizando && <span className="inicio-cargando" role="status">Cargando…</span>}
+            </div>
+            <div className="inicio-resumen-pie">
+              {porCarrera.length > 0 && <ul className="inicio-carreras" aria-label="Filtrar por carrera">
+                <li><button type="button" aria-pressed={!carrera} onClick={() => cambiarFiltro('carrera', '')}>
+                  Todas <strong>{totalTodas}</strong>
+                </button></li>
+                {porCarrera.map((opcion) => (
+                  <li key={opcion.id}>
+                    <button type="button" aria-pressed={carrera?.codigo === opcion.codigo} title={opcion.nombre}
+                      onClick={() => cambiarFiltro('carrera', opcion.codigo)}>
+                      {opcion.codigo} <strong>{opcion.cantidad}</strong>
+                    </button>
+                  </li>
+                ))}
+              </ul>}
+              {accesos}
             </div>
           </section>
 
           <div className="seguimiento-api-columns">
-            <section className="seguimiento-api-section" aria-labelledby="dashboard-api-estados">
+            <section className="seguimiento-api-section inicio-tarjeta-estados" aria-labelledby="dashboard-api-estados" aria-busy={resumen.actualizando}>
               <h2 id="dashboard-api-estados">Estados de trabajos</h2>
-              {datos.trabajos.porEstado.length ? <ul className="seguimiento-api-list">{datos.trabajos.porEstado.map(({ estado, cantidad }) => <li key={estado}><span>{etiquetaEstadoTrabajo(estado)}</span><strong>{cantidad}</strong></li>)}</ul> : <EstadoVacio title="Sin estados para mostrar" description="No hay trabajos registrados." />}
+              {estados.length ? (
+                <ul className="inicio-estados">
+                  {estados.map(({ estado, cantidad }) => (
+                    <li key={estado}>
+                      <button type="button" aria-haspopup="dialog" aria-disabled={resumen.actualizando || undefined}
+                        onClick={resumen.actualizando ? undefined : () => establecerDetalle({ tipo: 'trabajos', estado, cantidad })}>
+                        <span>{etiquetaEstadoTrabajo(estado)}</span>
+                        <strong>{cantidad}</strong>
+                        <ArrowRight size={16} aria-hidden="true" />
+                        <span className="inicio-estados-escala" aria-hidden="true">
+                          <span className="inicio-estados-barra" style={{ inlineSize: `${100 * cantidad / maximoPorEstado}%` }} />
+                        </span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              ) : <EstadoVacio title="Sin estados para mostrar" description="No hay trabajos registrados." />}
             </section>
-            <section className="seguimiento-api-section" aria-labelledby="dashboard-api-agenda">
-              <h2 id="dashboard-api-agenda">Programaciones y actas</h2>
-              {datos.programaciones ? <ul className="seguimiento-api-list"><li><span>Programaciones registradas</span><strong>{datos.programaciones}</strong></li></ul> : <p>No hay programaciones registradas.</p>}
-              <div className="seguimiento-api-links"><Link className="button button-outline" to="/cronograma">Abrir cronograma</Link><Link className="button button-outline" to="/documentos">Consultar actas y documentos</Link></div>
-              <p>{datos.actas ? `${datos.actas} acta(s) archivada(s).` : 'No hay actas archivadas.'}</p>
-            </section>
+            <CalendarioProgramacionesInicio periodo={periodo ?? datos.periodo} total={datos.programaciones}
+              carreraId={carrera?.id} actualizando={resumen.actualizando} />
           </div>
 
-          <section className="seguimiento-api-section" aria-labelledby="dashboard-api-expedientes">
-            <header className="seguimiento-api-section-heading"><div><h2 id="dashboard-api-expedientes">Expedientes académicos</h2><p>Trabajos de titulación registrados.</p></div><Link className="button button-outline" to="/trabajos">Ver todos</Link></header>
-            {recientes.estado === 'cargando' ? <Cargando texto="Cargando expedientes…" /> : recientes.estado === 'error' ? <ErrorRecurso recurso={recientes} alReintentar={recientes.recargar} nombre="los expedientes" /> : recientes.trabajos.length ? <div className="table-wrap"><table className="data-table responsive-table seguimiento-api-table"><caption className="sr-only">Trabajos registrados</caption><thead><tr><th>Código y trabajo</th><th>Carrera</th><th>Período</th><th>Estado</th><th>Consulta</th></tr></thead><tbody>{recientes.trabajos.map((trabajo) => <tr key={trabajo.id}><td data-label="Trabajo"><strong>{trabajo.codigo}</strong><span className="cell-subtitle">{trabajo.titulo}</span></td><td data-label="Carrera">{trabajo.codigoCarrera} · {trabajo.carrera}</td><td data-label="Período">{trabajo.periodo}</td><td data-label="Estado">{etiquetaEstadoTrabajo(trabajo.estado)}</td><td data-label="Consulta"><Link className="button button-outline" to={`/trabajos/${trabajo.id}`}>Abrir expediente <ArrowRight size={16} aria-hidden="true" /></Link></td></tr>)}</tbody></table></div> : <EstadoVacio title="No hay trabajos registrados" description="No hay expedientes para mostrar." />}
-          </section>
         </>
       )}
+      {detalle && datos && !resumen.actualizando && <DetalleIndicadorInicio detalle={{ ...detalle, carrera }} datos={datos} alCerrar={() => establecerDetalle(null)} />}
     </div>
   );
 }
@@ -322,13 +465,16 @@ export function SecretariaSeguimientoApi() {
               <Indicador etiqueta="Actas archivadas" valor={metrica((d) => d.actas)} detalle={resumen.datos?.actas === 0 ? 'Sin registros; consulta correcta' : undefined} />
             </div>
           </section>
-          {trabajos.length ? <section className="seguimiento-api-section" aria-labelledby="secretaria-api-trabajos"><header className="seguimiento-api-section-heading"><div><h2 id="secretaria-api-trabajos">Trabajos y resultados</h2><p>El resultado aparece cuando todas las evaluaciones requeridas están cerradas y completas.</p></div></header><div className="table-wrap"><table className="data-table responsive-table seguimiento-api-table"><caption className="sr-only">Expedientes académicos y documentos</caption><thead><tr><th>Trabajo, carrera y modalidad</th><th>Estudiantes y resultados</th><th>Tutoría y tribunal</th><th>Programación</th><th>Consulta</th></tr></thead><tbody>{trabajos.map((trabajo) => { const consolidacion = obtenerConsolidacion(consolidaciones, trabajo.id); return <tr key={trabajo.id}><td data-label="Trabajo"><strong>{trabajo.codigo} · {trabajo.titulo}</strong><span className="cell-subtitle">{trabajo.codigoCarrera} · {trabajo.carrera} · {trabajo.modalidad} · {trabajo.periodo}</span><InsigniaEstado estado={etiquetaEstadoTrabajo(trabajo.estado)} tono="neutral" /></td><td data-label="Estudiantes y resultados"><ul className="seguimiento-api-nested-list">{trabajo.estudiantes.map((estudiante) => { const resultado = obtenerResultadoEstudiante(consolidaciones, trabajo.id, estudiante.id); return <li key={estudiante.id}><strong>{nombrePersona(estudiante)}</strong><span>{resultado?.resultadoFinal ? `${resultado.resultadoFinal.calificacion} / ${resultado.resultadoFinal.calificacionMaxima}` : resultado ? etiquetaEstadoResultado(resultado.estado) : consolidacion ? 'Sin consolidación para este estudiante' : 'Resultado no disponible'}</span></li>; })}</ul></td><td data-label="Tutoría y tribunal"><span><strong>Tutores:</strong> {trabajo.tutores.length ? trabajo.tutores.map((tutor) => `${nombrePersona(tutor)}${tutor.finalizadoEn ? ' (anterior)' : ''}`).join(' · ') : 'Sin tutor registrado'}</span><span className="cell-subtitle"><strong>Tribunal:</strong> {trabajo.estadoTribunal === 'CONFIRMADO' ? trabajo.miembrosTribunal.map((miembro) => nombrePersona(miembro)).join(' · ') : 'No confirmado'}</span></td><td data-label="Programación"><Programacion trabajo={trabajo} /></td><td data-label="Consulta"><div className="seguimiento-api-links"><Link className="button button-outline" to={`/trabajos/${trabajo.id}`}>Expediente</Link>{trabajo.estudiantes.map((estudiante) => <EnlacesEstudiante key={estudiante.id} trabajo={trabajo} estudiante={estudiante} porTrabajo={consolidaciones} />)}</div></td></tr>; })}</tbody></table></div><Paginador paginacion={consulta.paginacion} alCambiar={establecerPagina} deshabilitado={consulta.actualizando} etiqueta="Páginas de trabajos" /></section> : (
+          {trabajos.length ? <section className="seguimiento-api-section" aria-labelledby="secretaria-api-trabajos"><header className="seguimiento-api-section-heading"><div><h2 id="secretaria-api-trabajos">Trabajos y resultados</h2><p>El resultado aparece cuando todas las evaluaciones requeridas están cerradas y completas.</p></div></header><div className="table-wrap"><table className="data-table responsive-table seguimiento-api-table"><caption className="sr-only">Expedientes académicos y documentos</caption><thead><tr><th>Trabajo, carrera y modalidad</th><th>Estudiantes y resultados</th><th>Tutoría y tribunal</th><th>Programación</th><th>Consulta</th></tr></thead><tbody>{trabajos.map((trabajo) => { const consolidacion = obtenerConsolidacion(consolidaciones, trabajo.id); return <tr key={trabajo.id}><td data-label="Trabajo"><strong>{referenciaTrabajo(trabajo)}</strong><span className="cell-subtitle">{trabajo.codigoCarrera} · {trabajo.carrera} · {trabajo.modalidad} · {trabajo.periodo}</span><InsigniaEstado estado={etiquetaEstadoTrabajo(trabajo.estado)} tono="neutral" /></td><td data-label="Estudiantes y resultados"><ul className="seguimiento-api-nested-list">{trabajo.estudiantes.map((estudiante) => { const resultado = obtenerResultadoEstudiante(consolidaciones, trabajo.id, estudiante.id); return <li key={estudiante.id}><strong>{nombrePersona(estudiante)}</strong><span>{resultado?.resultadoFinal ? `${resultado.resultadoFinal.calificacion} / ${resultado.resultadoFinal.calificacionMaxima}` : resultado ? etiquetaEstadoResultado(resultado.estado) : consolidacion ? 'Sin consolidación para este estudiante' : 'Resultado no disponible'}</span></li>; })}</ul></td><td data-label="Tutoría y tribunal"><span><strong>Tutores:</strong> {trabajo.tutores.length ? trabajo.tutores.map((tutor) => `${nombrePersona(tutor)}${tutor.finalizadoEn ? ' (anterior)' : ''}`).join(' · ') : 'Sin tutor registrado'}</span><span className="cell-subtitle"><strong>Tribunal:</strong> {trabajo.estadoTribunal === 'CONFIRMADO' ? trabajo.miembrosTribunal.map((miembro) => nombrePersona(miembro)).join(' · ') : 'No confirmado'}</span></td><td data-label="Programación"><Programacion trabajo={trabajo} /></td><td data-label="Consulta"><div className="seguimiento-api-links"><EnlaceConsulta className="button button-outline" to={`/trabajos/${trabajo.id}`}>Expediente</EnlaceConsulta>{trabajo.estudiantes.map((estudiante) => <EnlacesEstudiante key={estudiante.id} trabajo={trabajo} estudiante={estudiante} porTrabajo={consolidaciones} />)}</div></td></tr>; })}</tbody></table></div><Paginador paginacion={consulta.paginacion} alCambiar={establecerPagina} deshabilitado={consulta.actualizando} etiqueta="Páginas de trabajos" /></section> : (
             <section className="seguimiento-api-section" aria-labelledby="secretaria-api-trabajos">
               <header className="seguimiento-api-section-heading"><div><h2 id="secretaria-api-trabajos">Trabajos y resultados</h2><p>El resultado aparece cuando todas las evaluaciones requeridas están cerradas y completas.</p></div></header>
               <EstadoVacio title="No hay trabajos registrados" description="No hay expedientes para mostrar en este período." />
             </section>
           )}
-          <section className="seguimiento-api-section" aria-labelledby="secretaria-api-actas"><header className="seguimiento-api-section-heading"><div><h2 id="secretaria-api-actas">Actas archivadas</h2><p>Consulta de documentos existentes. La emisión y reimpresión continúan en Documentos.</p></div><Link className="button button-outline" to="/documentos">Ir a Documentos</Link></header><ResumenActas actas={actas} recargar={actas.recargar} alCambiarPagina={establecerPaginaActas} /></section>
+          <section className="seguimiento-api-section" aria-labelledby="secretaria-api-actas">
+            <header className="seguimiento-api-section-heading"><h2 id="secretaria-api-actas">Actas archivadas</h2><Link className="button button-outline" to="/documentos">Ir a Documentos</Link></header>
+            <ResumenActas actas={actas} recargar={actas.recargar} alCambiarPagina={establecerPaginaActas} />
+          </section>
         </>
       )}
     </div>
@@ -342,6 +488,7 @@ export function CoordinacionSeguimientoApi() {
   const [periodo, establecerPeriodo] = useState(null);
   const [texto, establecerTexto] = useState('');
   const [pagina, establecerPagina] = useState(1);
+  const [paginaActas, establecerPaginaActas] = useState(1);
   const busqueda = usarValorDiferido(texto);
   const consulta = usarSeguimientoTrabajosApi({
     pagina, limite: SEGUIMIENTO_POR_PAGINA,
@@ -351,13 +498,20 @@ export function CoordinacionSeguimientoApi() {
     ...(busqueda.trim() ? { buscar: busqueda.trim() } : {}),
   });
   const trabajos = consulta.trabajos;
+  const periodoActas = periodoParaActas(periodo, consulta.filtros?.periodo);
+  const actas = usarActasPaginadasApi({
+    pagina: paginaActas, limite: ACTAS_POR_PAGINA,
+    ...(periodoActas ? { periodo: periodoActas } : {}),
+    ...(carrera !== 'TODAS' ? { carrera } : {}),
+  }, { esperar: periodo === null && !consulta.filtros });
   const consolidaciones = consulta.consolidaciones.datos ?? {};
   // Las carreras del filtro provienen del catálogo de la base; solo las activas.
   const carrerasDisponibles = carreras.filter((c) => c.estaActivo);
   const estadosDisponibles = consulta.filtros?.estados ?? [];
   const filtrosActivos = carrera !== 'TODAS' || estado !== 'TODOS' || periodo !== null || Boolean(texto);
   const cambiar = (establecer) => (valor) => { establecer(valor); establecerPagina(1); };
-  const limpiar = () => { establecerCarrera('TODAS'); establecerEstado('TODOS'); establecerPeriodo(null); establecerTexto(''); establecerPagina(1); };
+  const cambiarAmbito = (establecer) => (valor) => { cambiar(establecer)(valor); establecerPaginaActas(1); };
+  const limpiar = () => { establecerCarrera('TODAS'); establecerEstado('TODOS'); establecerPeriodo(null); establecerTexto(''); establecerPagina(1); establecerPaginaActas(1); };
   const etiquetaCarreras = carrerasDisponibles.length ? carrerasDisponibles.map((c) => c.codigo).join(' · ') : 'Sin carreras registradas';
   return (
     <div className="seguimiento-api-page">
@@ -366,14 +520,14 @@ export function CoordinacionSeguimientoApi() {
       {consulta.estado === 'cargando' ? <Cargando /> : consulta.estado === 'error' ? <ErrorRecurso recurso={consulta} alReintentar={consulta.recargar} nombre="trabajos" /> : (
         <>
           <section className="seguimiento-api-section seguimiento-api-filters" aria-label="Filtros de Coordinación">
-            <div className="field"><label htmlFor="coordinacion-api-carrera">Carrera</label><select id="coordinacion-api-carrera" className="select" value={carrera} onChange={(evento) => cambiar(establecerCarrera)(evento.target.value)}><option value="TODAS">Todas las carreras</option>{carrerasDisponibles.map((c) => <option key={c.id} value={c.codigo}>{c.codigo}</option>)}</select></div>
+            <div className="field"><label htmlFor="coordinacion-api-carrera">Carrera</label><select id="coordinacion-api-carrera" className="select" value={carrera} onChange={(evento) => cambiarAmbito(establecerCarrera)(evento.target.value)}><option value="TODAS">Todas las carreras</option>{carrerasDisponibles.map((c) => <option key={c.id} value={c.codigo}>{c.codigo}</option>)}</select></div>
             <div className="field"><label htmlFor="coordinacion-api-estado">Estado del trabajo</label><select id="coordinacion-api-estado" className="select" value={estado} onChange={(evento) => cambiar(establecerEstado)(evento.target.value)}><option value="TODOS">Todos</option>{estadosDisponibles.map((valor) => <option key={valor} value={valor}>{etiquetaEstadoTrabajo(valor)}</option>)}</select></div>
-            <FiltroPeriodo id="coordinacion-api-periodo" periodo={periodo} filtros={consulta.filtros} alCambiar={cambiar(establecerPeriodo)} />
+            <FiltroPeriodo id="coordinacion-api-periodo" periodo={periodo} filtros={consulta.filtros} alCambiar={cambiarAmbito(establecerPeriodo)} />
             <div className="field"><label htmlFor="coordinacion-api-buscar">Buscar trabajo, estudiante o tutor</label><input id="coordinacion-api-buscar" className="input" type="search" value={texto} onChange={(evento) => cambiar(establecerTexto)(evento.target.value)} /></div>
             <p role="status">{consulta.actualizando ? 'Actualizando…' : `${consulta.paginacion?.total ?? 0} trabajo(s)`}</p>
             {filtrosActivos && <button className="button button-outline" type="button" onClick={limpiar}>Limpiar filtros</button>}
           </section>
-          {trabajos.length ? <section className="seguimiento-api-section" aria-labelledby="coordinacion-api-resultados"><header className="seguimiento-api-section-heading"><div><h2 id="coordinacion-api-resultados">Expedientes de titulación</h2><p>Estudiantes, tutorías, tribunal, agenda y resultados.</p></div></header><div className="table-wrap"><table className="data-table responsive-table seguimiento-api-table"><caption className="sr-only">Trabajos y relaciones académicas de coordinación</caption><thead><tr><th>Trabajo y estudiantes</th><th>Tutores</th><th>Tribunal y programación</th><th>Estado y resultados</th><th>Consulta</th></tr></thead><tbody>{trabajos.map((trabajo) => { const consolidacion = obtenerConsolidacion(consolidaciones, trabajo.id); return <tr key={trabajo.id}><td data-label="Trabajo y estudiantes"><strong>{trabajo.codigo} · {trabajo.titulo}</strong><span className="cell-subtitle">{trabajo.codigoCarrera} · {trabajo.periodo} · {trabajo.modalidad}</span><ul className="seguimiento-api-nested-list">{trabajo.estudiantes.map((estudiante) => <li key={estudiante.id}>{nombrePersona(estudiante)}</li>)}</ul></td><td data-label="Tutores">{trabajo.tutores.length ? trabajo.tutores.map((tutor) => <span className="seguimiento-api-block" key={tutor.idAsignacion}>{nombrePersona(tutor)}{tutor.finalizadoEn ? ' · tutoría finalizada' : ''}</span>) : 'Sin tutor asociado'}</td><td data-label="Tribunal y programación"><span><strong>Tribunal:</strong> {trabajo.estadoTribunal === 'CONFIRMADO' ? trabajo.miembrosTribunal.map(nombrePersona).join(' · ') : 'No confirmado'}</span><span className="cell-subtitle"><strong>Agenda:</strong> <Programacion trabajo={trabajo} /></span></td><td data-label="Estado y resultados"><InsigniaEstado estado={etiquetaEstadoTrabajo(trabajo.estado)} tono="neutral" />{trabajo.estudiantes.map((estudiante) => { const resultado = obtenerResultadoEstudiante(consolidaciones, trabajo.id, estudiante.id); return <span className="seguimiento-api-block" key={estudiante.id}>{nombrePersona(estudiante)}: {resultado?.resultadoFinal ? `${resultado.resultadoFinal.calificacion} / ${resultado.resultadoFinal.calificacionMaxima}` : resultado ? etiquetaEstadoResultado(resultado.estado) : consolidacion ? 'Sin resultado individual' : 'Resultado no disponible'}</span>; })}</td><td data-label="Consulta"><div className="seguimiento-api-links"><Link className="button button-outline" to={`/trabajos/${trabajo.id}`}>Expediente</Link>{trabajo.estudiantes.map((estudiante) => <EnlacesEstudiante key={estudiante.id} trabajo={trabajo} estudiante={estudiante} porTrabajo={consolidaciones} />)}</div></td></tr>; })}</tbody></table></div><Paginador paginacion={consulta.paginacion} alCambiar={establecerPagina} deshabilitado={consulta.actualizando} etiqueta="Páginas de expedientes" /></section> : filtrosActivos
+          {trabajos.length ? <section className="seguimiento-api-section" aria-labelledby="coordinacion-api-resultados"><header className="seguimiento-api-section-heading"><div><h2 id="coordinacion-api-resultados">Expedientes de titulación</h2><p>Estudiantes, tutorías, tribunal, agenda y resultados.</p></div></header><div className="table-wrap"><table className="data-table responsive-table seguimiento-api-table"><caption className="sr-only">Trabajos y relaciones académicas de coordinación</caption><thead><tr><th>Trabajo y estudiantes</th><th>Tutores</th><th>Tribunal y programación</th><th>Estado y resultados</th><th>Consulta</th></tr></thead><tbody>{trabajos.map((trabajo) => { const consolidacion = obtenerConsolidacion(consolidaciones, trabajo.id); return <tr key={trabajo.id}><td data-label="Trabajo y estudiantes"><strong>{referenciaTrabajo(trabajo)}</strong><span className="cell-subtitle">{trabajo.codigoCarrera} · {trabajo.periodo} · {trabajo.modalidad}</span><ul className="seguimiento-api-nested-list">{trabajo.estudiantes.map((estudiante) => <li key={estudiante.id}>{nombrePersona(estudiante)}</li>)}</ul></td><td data-label="Tutores">{trabajo.tutores.length ? trabajo.tutores.map((tutor) => <span className="seguimiento-api-block" key={tutor.idAsignacion}>{nombrePersona(tutor)}{tutor.finalizadoEn ? ' · tutoría finalizada' : ''}</span>) : 'Sin tutor asociado'}</td><td data-label="Tribunal y programación"><span><strong>Tribunal:</strong> {trabajo.estadoTribunal === 'CONFIRMADO' ? trabajo.miembrosTribunal.map(nombrePersona).join(' · ') : 'No confirmado'}</span><span className="cell-subtitle"><strong>Agenda:</strong> <Programacion trabajo={trabajo} /></span></td><td data-label="Estado y resultados"><InsigniaEstado estado={etiquetaEstadoTrabajo(trabajo.estado)} tono="neutral" />{trabajo.estudiantes.map((estudiante) => { const resultado = obtenerResultadoEstudiante(consolidaciones, trabajo.id, estudiante.id); return <span className="seguimiento-api-block" key={estudiante.id}>{nombrePersona(estudiante)}: {resultado?.resultadoFinal ? `${resultado.resultadoFinal.calificacion} / ${resultado.resultadoFinal.calificacionMaxima}` : resultado ? etiquetaEstadoResultado(resultado.estado) : consolidacion ? 'Sin resultado individual' : 'Resultado no disponible'}</span>; })}</td><td data-label="Consulta"><div className="seguimiento-api-links"><EnlaceConsulta className="button button-outline" to={`/trabajos/${trabajo.id}`}>Expediente</EnlaceConsulta>{trabajo.estudiantes.map((estudiante) => <EnlacesEstudiante key={estudiante.id} trabajo={trabajo} estudiante={estudiante} porTrabajo={consolidaciones} />)}</div></td></tr>; })}</tbody></table></div><Paginador paginacion={consulta.paginacion} alCambiar={establecerPagina} deshabilitado={consulta.actualizando} etiqueta="Páginas de expedientes" /></section> : filtrosActivos
             ? <EstadoVacio title="No hay coincidencias" description="No existen trabajos con los filtros seleccionados." accion={<button className="button button-outline" type="button" onClick={limpiar}>Limpiar filtros</button>} />
             : (
               <section className="seguimiento-api-section" aria-labelledby="coordinacion-api-resultados">
@@ -381,6 +535,10 @@ export function CoordinacionSeguimientoApi() {
                 <EstadoVacio title="No hay trabajos registrados" description="No hay expedientes para mostrar en el período actual." />
               </section>
             )}
+          <section className="seguimiento-api-section" aria-labelledby="coordinacion-api-actas">
+            <header className="seguimiento-api-section-heading"><h2 id="coordinacion-api-actas">Actas archivadas</h2><Link className="button button-outline" to="/documentos">Ir a Documentos</Link></header>
+            <ResumenActas actas={actas} recargar={actas.recargar} alCambiarPagina={establecerPaginaActas} />
+          </section>
         </>
       )}
     </div>
@@ -394,7 +552,6 @@ export function ConsultaSeguimientoApi() {
   const [estadoTrabajo, establecerEstadoTrabajo] = useState('TODOS');
   const [periodo, establecerPeriodo] = useState(null);
   const [pagina, establecerPagina] = useState(1);
-  const [paginaActas, establecerPaginaActas] = useState(1);
   const busqueda = usarValorDiferido(texto);
   const consulta = usarSeguimientoTrabajosApi({
     pagina, limite: SEGUIMIENTO_POR_PAGINA,
@@ -403,11 +560,6 @@ export function ConsultaSeguimientoApi() {
     ...(estadoTrabajo !== 'TODOS' ? { estado: estadoTrabajo } : {}),
     ...(busqueda.trim() ? { buscar: busqueda.trim() } : {}),
   });
-  const periodoActas = periodoParaActas(periodo, consulta.filtros?.periodo);
-  const actas = usarActasPaginadasApi(
-    { pagina: paginaActas, limite: ACTAS_POR_PAGINA, ...(periodoActas ? { periodo: periodoActas } : {}) },
-    { esperar: periodo === null && !consulta.filtros },
-  );
   const trabajos = consulta.trabajos;
   const registros = useMemo(() => trabajos.flatMap((trabajo) => trabajo.estudiantes.map((estudiante) => ({ trabajo, estudiante }))), [trabajos]);
   const estadosDisponibles = consulta.filtros?.estados ?? [];
@@ -416,7 +568,7 @@ export function ConsultaSeguimientoApi() {
   const limpiar = () => { establecerTexto(''); establecerCarrera('TODAS'); establecerEstadoTrabajo('TODOS'); establecerPeriodo(null); establecerPagina(1); };
   return (
     <div className="seguimiento-api-page">
-      <EncabezadoPagina eyebrow="Consulta académica" title="Consulta e historial" description="Busque expedientes actuales, evaluaciones dinámicas, resultados y documentos archivados." breadcrumbs={[{ etiqueta: 'Inicio', to: '/dashboard' }, { etiqueta: 'Consulta' }]} actions={<Link className="button button-outline" to="/documentos">Documentos y actas</Link>} />
+      <EncabezadoPagina eyebrow="Consulta académica" title="Consulta e historial" description="Busque expedientes, evaluaciones y resultados." breadcrumbs={[{ etiqueta: 'Inicio', to: '/dashboard' }, { etiqueta: 'Consulta' }]} actions={<Link className="button button-outline" to="/documentos">Documentos y actas</Link>} />
       {consulta.estado !== 'error' && <AvisoConsolidacion recurso={consulta.consolidaciones} alReintentar={consulta.recargar} />}
       {consulta.estado === 'cargando' ? <Cargando /> : consulta.estado === 'error' ? <ErrorRecurso recurso={consulta} alReintentar={consulta.recargar} nombre="trabajos" /> : (
         <>
@@ -424,17 +576,15 @@ export function ConsultaSeguimientoApi() {
             <div className="field"><label htmlFor="consulta-api-buscar"><Search size={16} aria-hidden="true" /> Código, trabajo, estudiante, tutor o período</label><input id="consulta-api-buscar" className="input" type="search" value={texto} onChange={(evento) => cambiar(establecerTexto)(evento.target.value)} placeholder="Buscar en expedientes" /></div>
             <div className="field"><label htmlFor="consulta-api-carrera">Carrera</label><select id="consulta-api-carrera" className="select" value={carrera} onChange={(evento) => cambiar(establecerCarrera)(evento.target.value)}><option value="TODAS">Todas</option>{carrerasApi.carreras.map((c) => <option key={c.id} value={c.codigo}>{c.nombre} ({c.codigo})</option>)}</select></div>
             <div className="field"><label htmlFor="consulta-api-estado">Estado del trabajo</label><select id="consulta-api-estado" className="select" value={estadoTrabajo} onChange={(evento) => cambiar(establecerEstadoTrabajo)(evento.target.value)}><option value="TODOS">Todos</option>{estadosDisponibles.map((estado) => <option key={estado} value={estado}>{etiquetaEstadoTrabajo(estado)}</option>)}</select></div>
-            <FiltroPeriodo id="consulta-api-periodo" periodo={periodo} filtros={consulta.filtros} alCambiar={(valor) => { cambiar(establecerPeriodo)(valor); establecerPaginaActas(1); }} />
+            <FiltroPeriodo id="consulta-api-periodo" periodo={periodo} filtros={consulta.filtros} alCambiar={cambiar(establecerPeriodo)} />
             <p role="status">{consulta.actualizando ? 'Actualizando…' : `${consulta.paginacion?.total ?? 0} trabajo(s) · ${registros.length} estudiante(s) en esta página`}</p>
           </section>
-          {registros.length ? <section className="seguimiento-api-section" aria-labelledby="consulta-api-expedientes"><header className="seguimiento-api-section-heading"><div><h2 id="consulta-api-expedientes">Expedientes y evaluaciones</h2><p>Los resultados aparecen cuando todas las evaluaciones requeridas están cerradas y completas.</p></div></header><div className="table-wrap"><table className="data-table responsive-table seguimiento-api-table"><caption className="sr-only">Estudiantes y trabajos</caption><thead><tr><th>Estudiante</th><th>Trabajo</th><th>Carrera · modalidad · período</th><th>Estado académico</th><th>Resultado</th><th>Enlaces</th></tr></thead><tbody>{registros.map(({ trabajo, estudiante }) => { const consolidacion = obtenerConsolidacion(consolidaciones, trabajo.id); const resultado = obtenerResultadoEstudiante(consolidaciones, trabajo.id, estudiante.id); const pendientes = resultado ? datosPendientes({ estudiantes: [resultado] }) : []; return <tr key={`${trabajo.id}-${estudiante.id}`}><td data-label="Estudiante"><strong>{nombrePersona(estudiante)}</strong></td><td data-label="Trabajo"><strong>{trabajo.codigo}</strong><span className="cell-subtitle">{trabajo.titulo}</span></td><td data-label="Carrera y período">{trabajo.codigoCarrera} · {trabajo.modalidad} · {trabajo.periodo}</td><td data-label="Estado académico"><InsigniaEstado estado={etiquetaEstadoTrabajo(trabajo.estado)} tono="neutral" />{resultado && <span className="seguimiento-api-block">{etiquetaEstadoResultado(resultado.estado)}</span>}{resultado && resultado.estado !== 'RESULTADO_COMPLETO' && pendientes.map((pendiente) => <small className="seguimiento-api-block" key={`${pendiente.etapa}-${pendiente.posicion}`}>{pendiente.etapa}: evaluador {pendiente.posicion} pendiente ({pendiente.causa === 'SIN_EVALUACION' ? 'sin evaluación' : 'sin cerrar'})</small>)}{!resultado && <span className="seguimiento-api-block">{consolidacion ? 'Sin consolidación individual' : 'Evaluación dinámica no disponible'}</span>}</td><td data-label="Resultado">{resultado?.resultadoFinal ? <strong>{resultado.resultadoFinal.calificacion} / {resultado.resultadoFinal.calificacionMaxima}</strong> : '—'}</td><td data-label="Enlaces"><div className="seguimiento-api-links"><Link className="button button-outline" to={`/trabajos/${trabajo.id}`}>Expediente</Link>{resultado && <Link className="button button-outline" to={`/resultados/${trabajo.id}/${estudiante.id}`}>Evaluaciones y resultado</Link>}<Link className="button button-outline" to={`/documentos?trabajoId=${encodeURIComponent(trabajo.id)}&estudianteId=${encodeURIComponent(estudiante.id)}`}>Documentos</Link></div></td></tr>; })}</tbody></table></div><Paginador paginacion={consulta.paginacion} alCambiar={establecerPagina} deshabilitado={consulta.actualizando} etiqueta="Páginas de expedientes" /></section> : (
+          {registros.length ? <section className="seguimiento-api-section" aria-labelledby="consulta-api-expedientes"><header className="seguimiento-api-section-heading"><div><h2 id="consulta-api-expedientes">Expedientes y evaluaciones</h2><p>Los resultados aparecen cuando todas las evaluaciones requeridas están cerradas y completas.</p></div></header><div className="table-wrap"><table className="data-table responsive-table seguimiento-api-table"><caption className="sr-only">Estudiantes y trabajos</caption><thead><tr><th>Estudiante</th><th>Trabajo</th><th>Carrera · modalidad · período</th><th>Estado académico</th><th>Resultado</th><th>Enlaces</th></tr></thead><tbody>{registros.map(({ trabajo, estudiante }) => { const consolidacion = obtenerConsolidacion(consolidaciones, trabajo.id); const resultado = obtenerResultadoEstudiante(consolidaciones, trabajo.id, estudiante.id); const pendientes = resultado ? datosPendientes({ estudiantes: [resultado] }) : []; return <tr key={`${trabajo.id}-${estudiante.id}`}><td data-label="Estudiante"><strong>{nombrePersona(estudiante)}</strong></td><td data-label="Trabajo"><strong>{trabajo.titulo}</strong>{codigoVisibleTrabajo(trabajo.codigo) && <span className="cell-subtitle">{codigoVisibleTrabajo(trabajo.codigo)}</span>}</td><td data-label="Carrera y período">{trabajo.codigoCarrera} · {trabajo.modalidad} · {trabajo.periodo}</td><td data-label="Estado académico"><InsigniaEstado estado={etiquetaEstadoTrabajo(trabajo.estado)} tono="neutral" />{resultado && <span className="seguimiento-api-block">{etiquetaEstadoResultado(resultado.estado)}</span>}{resultado && resultado.estado !== 'RESULTADO_COMPLETO' && pendientes.map((pendiente) => <small className="seguimiento-api-block" key={`${pendiente.etapa}-${pendiente.posicion}`}>{pendiente.etapa}: evaluador {pendiente.posicion} pendiente ({pendiente.causa === 'SIN_EVALUACION' ? 'sin evaluación' : 'sin cerrar'})</small>)}{!resultado && <span className="seguimiento-api-block">{consolidacion ? 'Sin consolidación individual' : 'Evaluación dinámica no disponible'}</span>}</td><td data-label="Resultado">{resultado?.resultadoFinal ? <strong>{resultado.resultadoFinal.calificacion} / {resultado.resultadoFinal.calificacionMaxima}</strong> : '—'}</td><td data-label="Enlaces"><div className="seguimiento-api-links"><EnlaceConsulta className="button button-outline" to={`/trabajos/${trabajo.id}`}>Expediente</EnlaceConsulta>{resultado && <EnlaceConsulta className="button button-outline" to={`/resultados/${trabajo.id}/${estudiante.id}`}>Evaluaciones y resultado</EnlaceConsulta>}<Link className="button button-outline" to={`/documentos?trabajoId=${encodeURIComponent(trabajo.id)}&estudianteId=${encodeURIComponent(estudiante.id)}`}>Documentos</Link></div></td></tr>; })}</tbody></table></div><Paginador paginacion={consulta.paginacion} alCambiar={establecerPagina} deshabilitado={consulta.actualizando} etiqueta="Páginas de expedientes" /></section> : (
             <section className="seguimiento-api-section" aria-labelledby="consulta-api-expedientes">
               <header className="seguimiento-api-section-heading"><div><h2 id="consulta-api-expedientes">Expedientes y evaluaciones</h2><p>Los resultados aparecen cuando todas las evaluaciones requeridas están cerradas y completas.</p></div></header>
               <EstadoVacio title="No se encontraron expedientes" description="Cambie los filtros o el período para consultar otros trabajos." accion={<button className="button button-outline" type="button" onClick={limpiar}>Limpiar filtros</button>} />
             </section>
           )}
-          <section className="seguimiento-api-section" aria-labelledby="consulta-api-actas"><header className="seguimiento-api-section-heading"><div><h2 id="consulta-api-actas">Documentos archivados</h2><p>Consulta del archivo de actas. Los documentos se abren desde Documentos.</p></div></header><ResumenActas actas={actas} recargar={actas.recargar} alCambiarPagina={establecerPaginaActas} /></section>
-          <AuditoriaCambios />
         </>
       )}
     </div>

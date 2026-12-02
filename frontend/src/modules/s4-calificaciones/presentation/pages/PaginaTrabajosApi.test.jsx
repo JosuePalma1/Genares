@@ -40,6 +40,8 @@ function paginaDe(trabajos, paginacion = { pagina: 1, limite: 25, total: trabajo
     filtros: {
       periodo: '2026-2', estados: ['TRIBUNAL_ASIGNADO'],
       periodos: [{ codigo: '2026-2', nombre: null, activo: true }, { codigo: '2026-1', nombre: null, activo: false }],
+      modalidades: [{ codigo: 'PI', nombre: 'Proyecto integrador' }, { codigo: 'EX', nombre: 'Examen complexivo' }],
+      tutores: [{ id: '41000000-0000-4000-8000-000000000001', nombre: 'Lucía Vera' }],
     },
   };
 }
@@ -67,23 +69,57 @@ describe('recorrido API de trabajos', () => {
     const html = renderToStaticMarkup(<MemoryRouter><PaginaTrabajosApi /></MemoryRouter>);
     expect(html).toContain('DEV-TI-001');
     expect(html).toContain('Andrea Vera');
+    expect(html).toContain('Tribunal asignado');
+    expect(html).not.toContain('Estado: 1 · visible');
+    expect(html).toContain('id="trabajos-api-listado">Expedientes</h2>');
+    const encabezado = html.match(/<header class="trabajo-list-encabezado">[\s\S]*?<\/header>/)?.[0];
+    expect(encabezado).toContain(trabajo.titulo);
+    expect(encabezado).toContain('Tribunal asignado');
+    expect(encabezado).toContain('badge-progress');
     expect(html).not.toContain('trabajo-184');
     expect(html).toContain(`/trabajos/${trabajoId}`);
   });
 
-  it('conserva los filtros por evaluador y asignación de tribunal en la página definitiva', () => {
+  it('mantiene la búsqueda general y muestra el catálogo de modalidades y el selector de tutores', () => {
     const html = renderToStaticMarkup(<MemoryRouter><PaginaTrabajosApi /></MemoryRouter>);
-    expect(html).toContain('Buscar trabajo, estudiante, tutor o evaluador');
-    expect(html).toContain('id="trabajos-api-tribunal"');
+    const cabecera = html.match(/<header class="trabajos-api-cabecera"[^>]*>[\s\S]*?<\/header>/)?.[0];
+    expect(cabecera).toContain('<label for="trabajos-api-busqueda">Buscar trabajo, estudiante, tutor o evaluador</label>');
+    expect(cabecera).toContain('placeholder="Código, título, carrera o nombre"');
+    expect(cabecera).toContain('id="trabajos-api-busqueda"');
+    expect(cabecera).toContain('Actualizar');
+    expect(html).not.toMatch(/id="trabajos-api-(tribunal|estudiante|tema)"/);
+    expect(html).toContain('role="combobox"');
+    expect(html).toContain('placeholder="Todos"');
+    expect(html).toContain('<option value="EX">Examen complexivo</option>');
     expect(html).toContain('Actualizar');
     expect(html).toContain('Evaluaciones escritas cerradas');
     expect(html).toContain('Sesiones');
   });
 
+  it('envía el tutor seleccionado y omite los filtros retirados', () => {
+    const tutor = '41000000-0000-4000-8000-000000000001';
+    const ruta = `/trabajos?tribunal=con&estudiante=Ana&tema=Proyecto&tutor=${tutor}`;
+    const html = renderToStaticMarkup(<MemoryRouter initialEntries={[ruta]}><PaginaTrabajosApi /></MemoryRouter>);
+    expect(usarPaginaTrabajosApi).toHaveBeenCalledWith({ pagina: 1, limite: 25, tutor });
+    expect(html).toContain('value="Lucía Vera"');
+  });
+
+  it('carga los filtros y la página desde la URL y conserva ese origen al abrir el expediente', () => {
+    const ruta = '/trabajos?buscar=Andrea&periodo=TODOS&carrera=TI&pagina=2';
+    const html = renderToStaticMarkup(<MemoryRouter initialEntries={[ruta]}><PaginaTrabajosApi /></MemoryRouter>);
+    expect(usarPaginaTrabajosApi).toHaveBeenCalledWith({ pagina: 2, limite: 25, periodo: 'TODOS', buscar: 'Andrea', carrera: 'TI' });
+    expect(html).not.toContain('Más filtros');
+    expect(html).toContain('id="trabajos-api-filtros">Filtros</h2>');
+    expect(html).toMatch(/<a[^>]*rel="opener"[^>]*vista=independiente[^>]*target="_blank"/);
+    expect(html).toContain('vista=independiente');
+    expect(html).toContain(encodeURIComponent(ruta).replaceAll('%20', '+'));
+    expect(html).not.toContain('Alcance institucional');
+  });
+
   it('pide al servidor la primera página del período actual', () => {
     const html = renderToStaticMarkup(<MemoryRouter><PaginaTrabajosApi /></MemoryRouter>);
     expect(usarPaginaTrabajosApi).toHaveBeenCalledWith({ pagina: 1, limite: 25 });
-    expect(html).toContain('1 trabajo(s)');
+    expect(html).toContain('1 trabajo</span>');
     expect(html).toContain('<option value="2026-2" selected="">2026-2 (actual)</option>');
     expect(html).toContain('<option value="TODOS">Todos</option>');
     expect(html).not.toContain('Páginas de trabajos');
@@ -94,7 +130,7 @@ describe('recorrido API de trabajos', () => {
     const html = renderToStaticMarkup(<MemoryRouter><PaginaTrabajosApi /></MemoryRouter>);
     expect(html).toContain('aria-label="Páginas de trabajos"');
     expect(html).toContain('26–50 de 60');
-    expect(html).toContain('60 trabajo(s)');
+    expect(html).toContain('60 trabajos</span>');
   });
 
   it('busca evaluadores y filtra por existencia de tribunal', () => {
@@ -118,13 +154,84 @@ describe('recorrido API de trabajos', () => {
     expect(html).not.toContain('empty-estado');
   });
 
-  it('enlaza el expediente persistido con evaluaciones, resultados y tribunal', () => {
+  it('enlaza la evaluación, las secciones del expediente y su rúbrica en blanco', () => {
     const html = renderEnRuta(`/trabajos/${trabajoId}`, <PaginaDetalleTrabajoApi />);
+    const encabezado = html.match(/<header class="content-header page-header">[\s\S]*?<\/header>/)?.[0];
+    expect(encabezado).not.toContain('Migas de pan');
+    expect(encabezado).not.toContain('Expediente académico');
+    expect(encabezado).not.toContain('Estado: 1 · visible');
+    expect(encabezado).not.toContain('badge-progress');
+    expect(encabezado).not.toContain('Consultar tribunal');
+    expect(encabezado).not.toContain(`/trabajos/${trabajoId}/tribunal`);
     expect(html).toContain(`/evaluaciones/${trabajoId}/escrita`);
-    expect(html).toContain(`/resultados/${trabajoId}/${estudianteId}`);
-    expect(html).toContain(`/documentos?trabajoId=${trabajoId}`);
+    expect(html).not.toContain(`/resultados/${trabajoId}/${estudianteId}`);
+    expect(html).not.toContain(`/documentos?trabajoId=${trabajoId}`);
+    expect(html).not.toContain(`/trabajos/${trabajoId}/tribunal`);
     expect(html).toContain('Jurado Uno');
-    expect(html).toContain('No hay tutor registrado.');
+    const avance = html.match(/<section[^>]*class="card trabajo-progress trabajo-progress-api"[\s\S]*?<\/section>/)?.[0];
+    const miembros = html.match(/<section[^>]*aria-labelledby="trabajo-api-tribunal"[\s\S]*?<\/section>/)?.[0];
+    expect(avance).not.toContain('Jurado Uno');
+    expect(avance).not.toContain('0 registros');
+    expect(miembros).toContain('0 registros');
+    expect(miembros).toContain('0 cerradas · 0 borradores registrados');
+    expect(html).toContain('Ver rúbrica PDF de Andrea Vera · Jurado Uno');
+    const identificacion = html.match(/<section[^>]*aria-labelledby="trabajo-api-identificacion"[\s\S]*?<\/section>/)?.[0];
+    const estudiantes = html.match(/<section[^>]*aria-labelledby="trabajo-api-participantes"[\s\S]*?<\/section>/)?.[0];
+    expect(estudiantes).toContain('trabajo-estudiante-identidad');
+    expect(estudiantes).toContain('rubricas-pdf-encabezado');
+    expect(identificacion).toContain('Tutores registrados');
+    expect(identificacion).toContain('No hay tutor registrado.');
+    expect(estudiantes).toContain('Requisitos del acta');
+    expect(estudiantes).toMatch(/<button[^>]*aria-haspopup="dialog"[^>]*aria-label="Ver resultado de Andrea Vera"[^>]*>Ver resultado<\/button>/);
+    const resumen = html.match(/<section[^>]*aria-label="Resumen del expediente"[\s\S]*?<\/section>/)?.[0];
+    expect(resumen).toMatch(/<button[^>]*aria-controls="trabajo-api-seccion-estudiantes"[^>]*>[\s\S]*?Estudiantes[\s\S]*?<\/button>/);
+    expect(resumen).toMatch(/<button[^>]*aria-controls="trabajo-api-seccion-tribunal"[^>]*>[\s\S]*?Tribunal confirmado[\s\S]*?<\/button>/);
+    expect(resumen).toContain('aria-label="Abrir rúbrica en blanco');
+    expect(estudiantes).not.toContain('Tutores registrados');
+  });
+
+  it.each([
+    ['sin sesión', [], false, true, false],
+    ['con sesión cancelada', [{ estado: 'CANCELADA' }], false, true, false],
+    ['con sesión vigente', [{ estado: 'PROGRAMADA' }], false, true, true],
+    ['con sesiones duplicadas', [{ estado: 'PROGRAMADA' }, { estado: 'PROGRAMADA' }], true, true, false],
+    ['con excepción habilitada', [], true, true, true],
+    ['sin etapa oral en la rúbrica', [{ estado: 'PROGRAMADA' }], false, false, false],
+  ])('muestra un único acceso a la evaluación habilitada de la bina (%s)', (_caso, sesiones, oralSinSesion, tieneEtapaOral, habilitada) => {
+    const estudiantes = [...trabajo.estudiantes, { id: '22000000-0000-4000-8000-000000000002', nombres: 'Daniel', apellidos: 'Vera', ordenAutoria: 2 }];
+    const etapas = tieneEtapaOral
+      ? [{ id: 'oral', nombre: 'Sustentación', tipo: 'ORAL', alcance: 'ESTUDIANTE_INDIVIDUAL', estado: 'PENDIENTE', evaluaciones: [] }]
+      : [];
+    usarTrabajoApi.mockReturnValue({
+      estado: 'listo',
+      trabajo: { ...trabajo, estudiantes, oralSinSesion, sesiones: sesiones.map((sesion) => ({
+        ...sesion, participantes: estudiantes.map(({ id }) => id),
+      })) },
+    });
+    usarEvaluacionesTrabajoApi.mockReturnValue({
+      estado: 'listo',
+      consolidacion: { estudiantes: estudiantes.map((estudiante) => ({ estudiante, etapas })) },
+    });
+
+    const html = renderEnRuta(`/trabajos/${trabajoId}`, <PaginaDetalleTrabajoApi />);
+    const enlaces = [...html.matchAll(new RegExp(`<a[^>]*href="(/evaluaciones/${trabajoId}[^"]*)"[^>]*>(.*?)</a>`, 'g'))];
+    expect(enlaces).toHaveLength(1);
+    expect(enlaces[0][1]).toBe(`/evaluaciones/${trabajoId}${habilitada ? '' : '/escrita'}?vista=independiente&amp;volver=%2Ftrabajos`);
+    expect(enlaces[0][2]).toContain(habilitada ? 'Evaluación oral' : 'Evaluación escrita');
+  });
+
+  it.each(['', '?vista=independiente'])('agrupa Volver y la evaluación en la barra del expediente (%s)', (vista) => {
+    const html = renderEnRuta(`/trabajos/${trabajoId}${vista}`, <PaginaDetalleTrabajoApi />);
+    const barra = html.match(/<div class="trabajo-detalle-retorno"[^>]*>[\s\S]*?<\/div>/)?.[0];
+    expect(barra).toContain('Volver</button>');
+    expect(barra).toContain('Evaluación escrita</a>');
+  });
+
+  it('conserva la URL filtrada del cronograma al abrir la evaluación desde un expediente independiente', () => {
+    const volver = '/cronograma?buscar=Andrea&rango=SEMANA&orden=DESC&pagina=2';
+    const parametros = new URLSearchParams({ vista: 'independiente', volver });
+    const html = renderEnRuta(`/trabajos/${trabajoId}?${parametros}`, <PaginaDetalleTrabajoApi />);
+    expect(html).toContain(`/evaluaciones/${trabajoId}/escrita?vista=independiente&amp;${new URLSearchParams({ volver })}`);
   });
 
   it('muestra el estado calculado de cada estudiante en el expediente (RF-22)', () => {
@@ -133,7 +240,8 @@ describe('recorrido API de trabajos', () => {
       trabajo: { ...trabajo, estado: 'SUSTENTACION_PROGRAMADA', estadosEstudiantes: [{ idEstudiante: estudianteId, estado: 'SUSTENTACION_PENDIENTE' }] },
     });
     const html = renderEnRuta(`/trabajos/${trabajoId}`, <PaginaDetalleTrabajoApi />);
-    expect(html).toContain('Estudiante · autoría 1 · Sustentación pendiente');
+    expect(html).toContain('Autoría 1');
+    expect(html).toMatch(/badge-pending[^>]*>Sustentación pendiente<\/span>/);
   });
 
   it('presenta el tribunal como consulta y no como formulario de asignación', () => {

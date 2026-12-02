@@ -1,7 +1,8 @@
 import { NotFoundException, ConflictException } from '@nestjs/common';
-import { EvaluacionesService } from '../evaluaciones/evaluaciones.service';
+import type { EvaluacionesService } from '../evaluaciones/evaluaciones.service';
 import { InstantaneaRubrica } from '../rubricas/instantanea-rubrica';
 import { racional, racionalDesdeDecimal, sumarRacionales, redondearRacionalHalfUp } from '../evaluaciones/reglas-consolidacion';
+import { detallarConsolidacionMer } from '../evaluaciones/mer/borrador-oral.reglas';
 
 export type DatosDocumentales = Awaited<ReturnType<EvaluacionesService['datosDocumentales']>>;
 
@@ -57,10 +58,19 @@ export function rubricaDocumental(datos: DatosDocumentales, estudianteId: string
       traspaso: etapa.scope === 'TRABAJO_COMPARTIDO' && completa,
       total: completa ? evaluacion.calificacionTotal as string : null, categorias };
   });
-  const consolidaciones = datos.consolidacion.estudiantes as Array<Record<string, any>>;
+  const { resultadoFinal: resultadoEvaluador } = detallarConsolidacionMer(
+    etapas.map((etapa) => ({ ...etapa, scope: etapa.alcance, calificacionMaxima: etapa.maximo })),
+    [miembroId],
+    etapas.map((etapa) => ({
+      idEtapaRubrica: etapa.id, idAsignacionTribunal: miembroId,
+      idEstudiante: etapa.alcance === 'TRABAJO_COMPARTIDO' ? null : estudianteId,
+      estado: etapa.estado, total: etapa.total,
+    })),
+    estudianteId, datos.rubrica.escalaFinal ?? 10, datos.redondeoFinal,
+  );
   return { trabajo: datos.trabajo, estudiante, evaluador, tutor: datos.tutor, rubrica: datos.rubrica,
     estado: etapas.length > 0 && etapas.every((e) => e.estado === 'CERRADA') ? 'CERRADA' : 'INCOMPLETA', etapas,
-    resultadoAcademico: consolidaciones.find((c) => c.estudiante.id === estudianteId)?.resultadoFinal ?? null,
+    resultadoEvaluador,
     legacyExcluidas: datos.evaluaciones.filter((e) => !e.idEtapaRubrica).length };
 }
 
