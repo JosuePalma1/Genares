@@ -29,6 +29,20 @@
 .em-acciones .button{display:flex;align-items:center;gap:8px}
 .em-botones{display:flex;flex-wrap:wrap;gap:8px}
 .em-pendiente{color:#a16207;font-weight:600}
+.em-contexto-escrito h2{margin-bottom:.25rem;overflow-wrap:anywhere}
+.em-contexto-escrito h2 svg{flex:none}
+.em-contexto-escrito p{margin:0;color:var(--text-muted,#526273);font-size:.9rem}
+.em-escrita .em-controles-evaluacion{display:contents}
+.evaluaciones-mer-page .em-escrita .em-rubrica-formulario .rubrica-live-summary{position:static;box-shadow:none}
+.em-barra-escrita{
+  position:sticky;bottom:0;z-index:4;gap:.5rem 1rem;padding:.65rem .8rem;
+  border:1px solid var(--border,#d5dfe8);border-radius:.65rem;
+  background:var(--surface,#fff);box-shadow:0 -3px 16px #172b401a;
+}
+.em-barra-estado>div{display:flex;align-items:baseline;flex-wrap:wrap;gap:.2rem .7rem}
+.em-barra-estado :is(span,p){color:var(--text-muted,#526273);font-size:.83rem}
+.em-barra-estado p{margin:.1rem 0 0}
+.em-escrita :is(input,textarea,select){scroll-margin-bottom:10rem}
 .em-error{padding:12px;border-radius:8px;border:1px solid #fca5a5;color:#991b1b;background:#fef2f2}
 .em-exito{padding:12px;border-radius:8px;border:1px solid #86efac;color:#166534;background:#f0fdf4}
 .em-volver{margin:24px 0}

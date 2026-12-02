@@ -30,7 +30,7 @@ describe('SeguimientoService.resumen', () => {
     // Solo periodos, conteos y actas: ninguna consulta por trabajo.
     expect(query).toHaveBeenCalledTimes(3);
     for (const sql of [CONSULTA_CONTEOS_SEGUIMIENTO, CONSULTA_ACTAS_SEGUIMIENTO]) {
-      expect(query.mock.calls.find(([texto]) => texto === sql)?.[1]).toEqual(['2026-2']);
+      expect(query.mock.calls.find(([texto]) => texto === sql)?.[1]).toEqual(['2026-2', null]);
     }
   });
 
@@ -38,7 +38,17 @@ describe('SeguimientoService.resumen', () => {
     const { servicio, query } = preparar();
     const resumen = await servicio.resumen('TODOS');
     expect(resumen.periodo).toBe('TODOS');
-    expect(query.mock.calls.find(([texto]) => texto === CONSULTA_CONTEOS_SEGUIMIENTO)?.[1]).toEqual([null]);
+    expect(query.mock.calls.find(([texto]) => texto === CONSULTA_CONTEOS_SEGUIMIENTO)?.[1]).toEqual([null, null]);
+  });
+
+  it('aplica la carrera al resumen y a las actas del período sin limitar los conteos de los filtros', async () => {
+    const { servicio, query } = preparar();
+    await servicio.resumen('2026-2', 'SOFT');
+    for (const sql of [CONSULTA_CONTEOS_SEGUIMIENTO, CONSULTA_ACTAS_SEGUIMIENTO]) {
+      expect(query.mock.calls.find(([texto]) => texto === sql)?.[1]).toEqual(['2026-2', 'SOFT']);
+    }
+    expect(CONSULTA_CONTEOS_SEGUIMIENTO).toContain('FROM universo GROUP BY carrera');
+    expect(CONSULTA_CONTEOS_SEGUIMIENTO).toContain('FROM seleccion GROUP BY estado');
   });
 
   it('usa el universo visible de Trabajos y cuenta estudiantes con evaluación completada o finalizados', () => {

@@ -9,6 +9,9 @@ export class ConsultarResumenDto {
   /** Código del periodo académico, o `TODOS`. Si se omite se usa el periodo activo. */
   @IsOptional() @IsString() @MaxLength(20)
   periodo?: string;
+
+  @IsOptional() @IsString() @MaxLength(40)
+  carrera?: string;
 }
 
 // Resumen de Inicio y Secretaría. Igual que la lista general de trabajos, solo en desarrollo local.
@@ -20,6 +23,6 @@ export class SeguimientoController {
   @RequiereCapacidades('trabajos:leer', 'evaluaciones:leer')
   resumen(@Query() filtros: ConsultarResumenDto, @Req() solicitud: SolicitudConIdentidad) {
     exigirConsultaGeneralLocal(solicitud);
-    return this.servicio.resumen(filtros.periodo);
+    return this.servicio.resumen(filtros.periodo, filtros.carrera);
   }
 }

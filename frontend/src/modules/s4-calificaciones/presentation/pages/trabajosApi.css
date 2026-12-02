@@ -1,13 +1,13 @@
-.modal-catalogo:is(.trabajo-tribunal-modal, .trabajo-estudiantes-modal, .trabajo-acta-modal, .trabajo-resultado-modal) {
+.modal-catalogo:is(.trabajo-acta-modal, .trabajo-resultado-modal) {
   min-width: 0;
   overflow-wrap: anywhere;
 }
 
-:is(.trabajo-tribunal-modal, .trabajo-estudiantes-modal, .trabajo-acta-modal, .trabajo-resultado-modal) .modal-catalogo-cabecera > div {
+:is(.trabajo-acta-modal, .trabajo-resultado-modal) .modal-catalogo-cabecera > div {
   min-width: 0;
 }
 
-:is(.trabajo-tribunal-modal, .trabajo-estudiantes-modal, .trabajo-acta-modal, .trabajo-resultado-modal) .modal-catalogo-campos {
+:is(.trabajo-acta-modal, .trabajo-resultado-modal) .modal-catalogo-campos {
   grid-template-columns: minmax(0, 1fr);
 }
 
@@ -86,10 +86,6 @@
 
 .trabajo-acta-modal li + li {
   margin-top: 0.35rem;
-}
-
-.trabajo-estudiantes-modal .trabajo-participant-list {
-  padding: 0;
 }
 
 .trabajo-kpi-grid > .trabajo-kpi-interactivo {
@@ -333,32 +329,6 @@
   }
 }
 
-.trabajo-tribunal-modal .trabajo-evaluator-grid {
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
-  padding: clamp(0.65rem, 2vw, 1rem);
-}
-
-.trabajo-tribunal-modal .trabajo-evaluator-heading {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  gap: 0.5rem;
-  padding: clamp(0.6rem, 2vw, 0.9rem);
-}
-
-.trabajo-tribunal-modal .trabajo-evaluator-index {
-  width: 2rem;
-  height: 2rem;
-}
-
-.trabajo-tribunal-modal .trabajo-evaluator-grid > article > .estado-badge {
-  margin: 0.4rem 0.65rem 0.6rem;
-}
-
-.trabajo-tribunal-modal .trabajo-tribunal-panel > p {
-  margin: 0;
-  padding: 0 clamp(0.65rem, 2vw, 1rem) 0.85rem;
-}
-
 .expediente-independiente-contenido {
   width: min(100%, 90rem);
   min-height: 100dvh;
@@ -386,6 +356,12 @@
 
 .expediente-independiente-contenido .trabajo-detalle-retorno {
   top: 0;
+}
+
+.trabajo-seccion-resaltada {
+  outline: 2px solid var(--color-action-primary, #164775);
+  outline-offset: 3px;
+  box-shadow: 0 0 0 6px var(--color-primary-soft, #e7f0fa);
 }
 
 @media (max-width: 480px) {

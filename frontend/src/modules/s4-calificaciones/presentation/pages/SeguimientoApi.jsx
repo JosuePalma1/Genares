@@ -45,11 +45,12 @@ function EstadoNoDisponible({ recurso, texto = 'La consulta no está disponible 
   return <p className="seguimiento-api-unavailable"><strong>{texto}</strong>{recurso?.mensaje ? ` ${recurso.mensaje}` : ''}</p>;
 }
 
-function Indicador({ etiqueta, valor, detalle, icono: Icono, tono, alAbrir }) {
+function Indicador({ etiqueta, valor, detalle, icono: Icono, tono, alAbrir, cargando }) {
   const Tarjeta = alAbrir ? 'button' : 'article';
   return (
     <Tarjeta className={`seguimiento-api-metric${tono ? ` inicio-indicador-${tono}` : ''}`}
-      {...(alAbrir ? { type: 'button', 'aria-haspopup': 'dialog', onClick: alAbrir } : {})}>
+      {...(alAbrir ? { type: 'button', 'aria-haspopup': 'dialog', 'aria-disabled': cargando || undefined,
+        onClick: cargando ? undefined : alAbrir } : {})}>
       <span className={alAbrir ? 'inicio-indicador-etiqueta' : undefined}>
         {Icono && <Icono size={19} aria-hidden="true" />}
         <span>{etiqueta}</span>
@@ -291,11 +292,12 @@ function DetalleIndicadorInicio({ detalle, datos, alCerrar }) {
   const esAgenda = detalle.tipo === 'agenda';
   const { carrera, estado, cantidad } = detalle;
   const periodo = datos.periodo;
-  const titulo = estado ? etiquetaEstadoTrabajo(estado) : carrera ? `Trabajos de ${carrera.codigo}`
+  const titulo = estado ? etiquetaEstadoTrabajo(estado)
     : esTrabajo ? 'Trabajos registrados' : esAgenda ? 'Sustentaciones programadas' : 'Resultados completos';
-  const total = cantidad ?? carrera?.cantidad ?? (esTrabajo ? datos.trabajos.total : esAgenda ? datos.programaciones : datos.resultados.completos);
+  const total = cantidad ?? (esTrabajo ? datos.trabajos.total : esAgenda ? datos.programaciones : datos.resultados.completos);
   const rutaTrabajos = `/trabajos?${new URLSearchParams({ periodo, ...(carrera && { carrera: carrera.codigo }), ...(estado && { estado }) })}`;
-  const destino = esTrabajo ? rutaTrabajos : esAgenda ? '/cronograma' : '/consulta';
+  const rutaCronograma = carrera ? `/cronograma?${new URLSearchParams({ carreraId: carrera.id })}` : '/cronograma';
+  const destino = esTrabajo ? rutaTrabajos : esAgenda ? rutaCronograma : '/consulta';
   const etiquetaDestino = esTrabajo ? 'Ver trabajos' : esAgenda ? 'Abrir cronograma' : 'Consulta e historial';
 
   function mostrarModal(contenido, paginador) {
@@ -334,15 +336,24 @@ export function DashboardSeguimientoApi() {
   const [detalle, establecerDetalle] = useState(null);
   const [parametros, establecerParametros] = useSearchParams();
   const periodo = parametros.get('periodo')?.slice(0, 20) || null;
-  const establecerPeriodo = (valor) => establecerParametros({ periodo: valor }, { replace: true });
-  const rutaTrabajos = periodo ? `/trabajos?${new URLSearchParams({ periodo })}` : '/trabajos';
-  const resumen = usarResumenSeguimientoApi(periodo);
+  const carrera = carreras.find(({ codigo }) => codigo === parametros.get('carrera'));
+  const filtrosTrabajos = new URLSearchParams({ ...(periodo && { periodo }), ...(carrera && { carrera: carrera.codigo }) });
+  const rutaTrabajos = filtrosTrabajos.size ? `/trabajos?${filtrosTrabajos}` : '/trabajos';
+  const resumen = usarResumenSeguimientoApi(periodo, carrera?.codigo);
   const datos = resumen.datos;
   const estados = datos?.trabajos.porEstado ?? [];
   const maximoPorEstado = Math.max(1, ...estados.map(({ cantidad }) => cantidad));
   const cantidadPorCarrera = new Map((datos?.trabajos.porCarrera ?? []).map(({ codigo, cantidad }) => [codigo, cantidad]));
   // Un indicador por cada carrera registrada en la base, en el orden del catálogo.
   const porCarrera = carreras.map(({ codigo, nombre, id }) => ({ codigo, nombre, id, cantidad: cantidadPorCarrera.get(codigo) ?? 0 }));
+  const totalTodas = (datos?.trabajos.porCarrera ?? []).reduce((total, { cantidad }) => total + cantidad, 0);
+  function cambiarFiltro(clave, valor) {
+    const siguientes = new URLSearchParams(parametros);
+    if (valor) siguientes.set(clave, valor);
+    else siguientes.delete(clave);
+    establecerDetalle(null);
+    establecerParametros(siguientes, { replace: true });
+  }
   const accesos = (
     <div className="inicio-resumen-accesos">
       <Link className="button button-outline" to="/consulta">Consulta e historial</Link>
@@ -359,21 +370,26 @@ export function DashboardSeguimientoApi() {
           <section className="seguimiento-api-section" aria-labelledby="dashboard-api-total">
             <header className="inicio-resumen-cabecera">
               <h1 id="dashboard-api-total">Resumen del período</h1>
-              <FiltroPeriodo id="dashboard-api-periodo" periodo={periodo} filtros={datos} alCambiar={establecerPeriodo} />
+              <FiltroPeriodo id="dashboard-api-periodo" periodo={periodo} filtros={datos} alCambiar={(valor) => cambiarFiltro('periodo', valor)} />
             </header>
-            {resumen.actualizando && <p className="inicio-resumen-actualizando" role="status">Actualizando…</p>}
-            <div className="seguimiento-api-metrics">
-              <Indicador etiqueta="Trabajos registrados" valor={datos.trabajos.total} icono={FileText} tono="principal" alAbrir={() => establecerDetalle({ tipo: 'trabajos' })} />
-              <Indicador etiqueta="Sustentaciones programadas" valor={datos.programaciones} icono={CalendarDays} tono="agenda" alAbrir={() => establecerDetalle({ tipo: 'agenda' })} />
-              <Indicador etiqueta="Resultados completos" valor={datos.resultados.completos} icono={ClipboardCheck} tono="resultados" alAbrir={() => establecerDetalle({ tipo: 'resultados' })} />
+            <div className="inicio-resumen-metricas">
+              <div className="seguimiento-api-metrics" aria-busy={resumen.actualizando}>
+                <Indicador etiqueta="Trabajos registrados" valor={datos.trabajos.total} icono={FileText} tono="principal" cargando={resumen.actualizando} alAbrir={() => establecerDetalle({ tipo: 'trabajos' })} />
+                <Indicador etiqueta="Sustentaciones programadas" valor={datos.programaciones} icono={CalendarDays} tono="agenda" cargando={resumen.actualizando} alAbrir={() => establecerDetalle({ tipo: 'agenda' })} />
+                <Indicador etiqueta="Resultados completos" valor={datos.resultados.completos} icono={ClipboardCheck} tono="resultados" cargando={resumen.actualizando} alAbrir={() => establecerDetalle({ tipo: 'resultados' })} />
+              </div>
+              {resumen.actualizando && <span className="inicio-cargando" role="status">Cargando…</span>}
             </div>
             <div className="inicio-resumen-pie">
-              {porCarrera.length > 0 && <ul className="inicio-carreras" aria-label="Trabajos por carrera">
-                {porCarrera.map((carrera) => (
-                  <li key={carrera.id}>
-                    <button type="button" aria-haspopup="dialog" title={carrera.nombre}
-                      onClick={() => establecerDetalle({ tipo: 'trabajos', carrera })}>
-                      {carrera.codigo} <strong>{carrera.cantidad}</strong><ArrowRight size={13} aria-hidden="true" />
+              {porCarrera.length > 0 && <ul className="inicio-carreras" aria-label="Filtrar por carrera">
+                <li><button type="button" aria-pressed={!carrera} onClick={() => cambiarFiltro('carrera', '')}>
+                  Todas <strong>{totalTodas}</strong>
+                </button></li>
+                {porCarrera.map((opcion) => (
+                  <li key={opcion.id}>
+                    <button type="button" aria-pressed={carrera?.codigo === opcion.codigo} title={opcion.nombre}
+                      onClick={() => cambiarFiltro('carrera', opcion.codigo)}>
+                      {opcion.codigo} <strong>{opcion.cantidad}</strong>
                     </button>
                   </li>
                 ))}
@@ -383,13 +399,14 @@ export function DashboardSeguimientoApi() {
           </section>
 
           <div className="seguimiento-api-columns">
-            <section className="seguimiento-api-section inicio-tarjeta-estados" aria-labelledby="dashboard-api-estados">
+            <section className="seguimiento-api-section inicio-tarjeta-estados" aria-labelledby="dashboard-api-estados" aria-busy={resumen.actualizando}>
               <h2 id="dashboard-api-estados">Estados de trabajos</h2>
               {estados.length ? (
                 <ul className="inicio-estados">
                   {estados.map(({ estado, cantidad }) => (
                     <li key={estado}>
-                      <button type="button" aria-haspopup="dialog" onClick={() => establecerDetalle({ tipo: 'trabajos', estado, cantidad })}>
+                      <button type="button" aria-haspopup="dialog" aria-disabled={resumen.actualizando || undefined}
+                        onClick={resumen.actualizando ? undefined : () => establecerDetalle({ tipo: 'trabajos', estado, cantidad })}>
                         <span>{etiquetaEstadoTrabajo(estado)}</span>
                         <strong>{cantidad}</strong>
                         <ArrowRight size={16} aria-hidden="true" />
@@ -402,12 +419,13 @@ export function DashboardSeguimientoApi() {
                 </ul>
               ) : <EstadoVacio title="Sin estados para mostrar" description="No hay trabajos registrados." />}
             </section>
-            <CalendarioProgramacionesInicio periodo={datos.periodo} total={datos.programaciones} />
+            <CalendarioProgramacionesInicio periodo={periodo ?? datos.periodo} total={datos.programaciones}
+              carreraId={carrera?.id} actualizando={resumen.actualizando} />
           </div>
 
         </>
       )}
-      {detalle && datos && <DetalleIndicadorInicio detalle={detalle} datos={datos} alCerrar={() => establecerDetalle(null)} />}
+      {detalle && datos && !resumen.actualizando && <DetalleIndicadorInicio detalle={{ ...detalle, carrera }} datos={datos} alCerrar={() => establecerDetalle(null)} />}
     </div>
   );
 }

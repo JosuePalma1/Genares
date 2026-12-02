@@ -117,7 +117,7 @@ export function camposRubrica(modelo: ReturnType<typeof rubricaDocumental>): Rub
     modalidad: (modelo.trabajo.modalidad ?? '').toUpperCase(),
     trabajo: modelo.trabajo.titulo ?? '', estudiante: nombre(modelo.estudiante), tutor: nombre(modelo.tutor),
     partes,
-    resumen: { filas: resumen, final: { valor: (modelo.rubrica.escalaFinal ?? 10).toFixed(2), nota: modelo.resultadoAcademico?.calificacion ?? '' } },
+    resumen: { filas: resumen, final: { valor: (modelo.rubrica.escalaFinal ?? 10).toFixed(2), nota: modelo.resultadoEvaluador?.calificacion ?? '' } },
   };
 }
 

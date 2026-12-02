@@ -82,7 +82,7 @@ describe('recorrido API de trabajos', () => {
 
   it('mantiene la búsqueda general y muestra el catálogo de modalidades y el selector de tutores', () => {
     const html = renderToStaticMarkup(<MemoryRouter><PaginaTrabajosApi /></MemoryRouter>);
-    const cabecera = html.match(/<header class="trabajos-api-cabecera">[\s\S]*?<\/header>/)?.[0];
+    const cabecera = html.match(/<header class="trabajos-api-cabecera"[^>]*>[\s\S]*?<\/header>/)?.[0];
     expect(cabecera).toContain('<label for="trabajos-api-busqueda">Buscar trabajo, estudiante, tutor o evaluador</label>');
     expect(cabecera).toContain('placeholder="Código, título, carrera o nombre"');
     expect(cabecera).toContain('id="trabajos-api-busqueda"');
@@ -154,7 +154,7 @@ describe('recorrido API de trabajos', () => {
     expect(html).not.toContain('empty-estado');
   });
 
-  it('enlaza la evaluación en el encabezado y deja el diálogo del tribunal en su tarjeta', () => {
+  it('enlaza la evaluación, las secciones del expediente y su rúbrica en blanco', () => {
     const html = renderEnRuta(`/trabajos/${trabajoId}`, <PaginaDetalleTrabajoApi />);
     const encabezado = html.match(/<header class="content-header page-header">[\s\S]*?<\/header>/)?.[0];
     expect(encabezado).not.toContain('Migas de pan');
@@ -184,9 +184,9 @@ describe('recorrido API de trabajos', () => {
     expect(estudiantes).toContain('Requisitos del acta');
     expect(estudiantes).toMatch(/<button[^>]*aria-haspopup="dialog"[^>]*aria-label="Ver resultado de Andrea Vera"[^>]*>Ver resultado<\/button>/);
     const resumen = html.match(/<section[^>]*aria-label="Resumen del expediente"[\s\S]*?<\/section>/)?.[0];
-    expect(resumen.match(/aria-haspopup="dialog"/g)).toHaveLength(2);
-    expect(resumen).toMatch(/<button[^>]*>[\s\S]*?Estudiantes[\s\S]*?<\/button>/);
-    expect(resumen).toMatch(/<button[^>]*>[\s\S]*?Tribunal confirmado[\s\S]*?<\/button>/);
+    expect(resumen).toMatch(/<button[^>]*aria-controls="trabajo-api-seccion-estudiantes"[^>]*>[\s\S]*?Estudiantes[\s\S]*?<\/button>/);
+    expect(resumen).toMatch(/<button[^>]*aria-controls="trabajo-api-seccion-tribunal"[^>]*>[\s\S]*?Tribunal confirmado[\s\S]*?<\/button>/);
+    expect(resumen).toContain('aria-label="Abrir rúbrica en blanco');
     expect(estudiantes).not.toContain('Tutores registrados');
   });
 
@@ -216,13 +216,13 @@ describe('recorrido API de trabajos', () => {
     const html = renderEnRuta(`/trabajos/${trabajoId}`, <PaginaDetalleTrabajoApi />);
     const enlaces = [...html.matchAll(new RegExp(`<a[^>]*href="(/evaluaciones/${trabajoId}[^"]*)"[^>]*>(.*?)</a>`, 'g'))];
     expect(enlaces).toHaveLength(1);
-    expect(enlaces[0][1]).toBe(`/evaluaciones/${trabajoId}${habilitada ? '' : '/escrita'}`);
+    expect(enlaces[0][1]).toBe(`/evaluaciones/${trabajoId}${habilitada ? '' : '/escrita'}?vista=independiente&amp;volver=%2Ftrabajos`);
     expect(enlaces[0][2]).toContain(habilitada ? 'Evaluación oral' : 'Evaluación escrita');
   });
 
   it.each(['', '?vista=independiente'])('agrupa Volver y la evaluación en la barra del expediente (%s)', (vista) => {
     const html = renderEnRuta(`/trabajos/${trabajoId}${vista}`, <PaginaDetalleTrabajoApi />);
-    const barra = html.match(/<div class="trabajo-detalle-retorno">[\s\S]*?<\/div>/)?.[0];
+    const barra = html.match(/<div class="trabajo-detalle-retorno"[^>]*>[\s\S]*?<\/div>/)?.[0];
     expect(barra).toContain('Volver</button>');
     expect(barra).toContain('Evaluación escrita</a>');
   });
@@ -231,7 +231,7 @@ describe('recorrido API de trabajos', () => {
     const volver = '/cronograma?buscar=Andrea&rango=SEMANA&orden=DESC&pagina=2';
     const parametros = new URLSearchParams({ vista: 'independiente', volver });
     const html = renderEnRuta(`/trabajos/${trabajoId}?${parametros}`, <PaginaDetalleTrabajoApi />);
-    expect(html).toContain(`/evaluaciones/${trabajoId}/escrita?${new URLSearchParams({ volver })}`);
+    expect(html).toContain(`/evaluaciones/${trabajoId}/escrita?vista=independiente&amp;${new URLSearchParams({ volver })}`);
   });
 
   it('muestra el estado calculado de cada estudiante en el expediente (RF-22)', () => {

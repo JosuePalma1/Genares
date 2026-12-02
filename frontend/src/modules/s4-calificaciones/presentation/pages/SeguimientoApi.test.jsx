@@ -19,6 +19,7 @@ vi.mock('../hooks/usarCarrerasApi', () => ({
     carreras: [
       { id: 'c-ti', codigo: 'TI', nombre: 'Tecnologías de la Información', estaActivo: true },
       { id: 'c-soft', codigo: 'SOFT', nombre: 'Ingeniería en Software', estaActivo: true },
+      { id: 'c-red', codigo: 'RED', nombre: 'Redes', estaActivo: true },
     ],
     error: null,
     recargar: vi.fn(),
@@ -132,7 +133,7 @@ describe('pantallas de seguimiento integradas con la API', () => {
     expect(agenda).not.toContain('acta');
     expect(html).not.toContain('No fue posible consultar programaciones');
     expect(html).toContain('2026-2 (actual)');
-    expect(usarResumenSeguimientoApi).toHaveBeenCalledWith(null);
+    expect(usarResumenSeguimientoApi).toHaveBeenCalledWith(null, undefined);
     expect(usarPaginaTrabajosApi).not.toHaveBeenCalled();
   });
 
@@ -149,10 +150,31 @@ describe('pantallas de seguimiento integradas con la API', () => {
     expect(resumen).toContain('Resultados completos');
   });
 
-  it('las tres métricas y los dos totales por carrera abren un diálogo', () => {
+  it('mantiene los diálogos de las métricas y filtra con opciones del catálogo de carreras', () => {
     const html = renderizar(<DashboardSeguimientoApi />);
     const resumen = html.match(/<section[^>]*aria-labelledby="dashboard-api-total"[^>]*>([\s\S]*?)<\/section>/)?.[1];
-    expect(resumen.match(/<button[^>]+aria-haspopup="dialog"/g)).toHaveLength(5);
+    expect(resumen.match(/<button[^>]+aria-haspopup="dialog"/g)).toHaveLength(3);
+    expect(resumen).toMatch(/aria-pressed="true"[^>]*>Todas/);
+    expect(resumen).toMatch(/aria-pressed="false"[^>]*>RED <strong>0<\/strong>/);
+  });
+
+  it('aplica la carrera de la URL al resumen y conserva el filtro en los accesos', () => {
+    const html = renderToStaticMarkup(<MemoryRouter initialEntries={['/dashboard?periodo=2026-2&carrera=RED']}>
+      <DashboardSeguimientoApi />
+    </MemoryRouter>);
+    expect(usarResumenSeguimientoApi).toHaveBeenCalledWith('2026-2', 'RED');
+    expect(html).toMatch(/aria-pressed="true"[^>]*>RED/);
+    expect(html).toContain('/trabajos?periodo=2026-2&amp;carrera=RED');
+    expect(html).toContain('/cronograma?carreraId=c-red');
+  });
+
+  it('conserva las tarjetas y las barras mientras muestra que el filtro está cargando', () => {
+    usarResumenSeguimientoApi.mockReturnValue({ ...resumenBase(), actualizando: true });
+    const html = renderizar(<DashboardSeguimientoApi />);
+    expect(html).toContain('Cargando…');
+    expect(html).toContain('Trabajos registrados');
+    expect(html).toContain('inicio-estados-barra');
+    expect(html).toContain('No hay programaciones registradas');
   });
 
   it('Secretaría muestra el mismo expediente, tutores, programación, resultado y acta API', () => {

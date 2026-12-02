@@ -3,7 +3,7 @@ import { Plus, X } from 'lucide-react';
 import { fechaHoyInstitucional } from '../../domain/horarioProgramacion';
 import { usarConfirmacionCierre } from '../../domain/cambiosSinGuardar';
 import { confirmarProgramacionesApi, proponerProgramacionesApi } from '../services/programacionesApi';
-import { DialogoGenares } from './dialogos';
+import { avisarCampoInvalido, DialogoGenares } from './dialogos';
 import { ModalFormularioCatalogo } from './ModalFormularioCatalogo';
 import { Paginador } from './Paginador';
 
@@ -162,7 +162,7 @@ export function ModalProgramacionMasiva({ catalogos, periodoId, carreraId, alCer
         </button>}
       </>}>
       {!propuesta ? (
-        <form id={idFormulario} onSubmit={generar} className="cronograma-masivo-jornada">
+        <form id={idFormulario} onSubmit={generar} onInvalid={avisarCampoInvalido} className="cronograma-masivo-jornada">
           <label className="field">Período académico
             <select className="select" required value={jornada.periodoId} onChange={(e) => cambiarCampo('periodoId', e.target.value)}>
               <option value="">Seleccione un período</option>

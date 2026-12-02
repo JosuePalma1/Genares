@@ -168,6 +168,20 @@ describe('presentación de consulta API de evaluaciones', () => {
     expect(markup).not.toContain('/rubrica/');
   });
 
+  it('muestra la nota individual del tribunal y distingue una evaluación pendiente', () => {
+    const resultado = workConsolidation().estudiantes[0];
+    const [escrita, oral] = resultado.etapas;
+    const etapas = [escrita, {
+      ...oral,
+      evaluadoresPendientes: [{ idMiembroTribunal: ids.member }],
+    }];
+    const markup = html(createElement(PanelResultadoIndividualApi, { resultado: { ...resultado, etapas } }));
+    expect(markup).toContain('Calificaciones por etapa');
+    expect(markup).toContain('<th scope="row">Rosa Vera</th><td>9.30</td><td>Pendiente</td>');
+    expect(markup).toContain('Promedio por etapa');
+    expect(markup).not.toContain('Notas finales por miembro del tribunal');
+  });
+
   it('muestra el resultado si una etapa llega sin evaluadores esperados', () => {
     const resultado = workConsolidation().estudiantes[0];
     const etapas = resultado.etapas.map((etapa) => ({ ...etapa, evaluadoresEsperados: undefined }));

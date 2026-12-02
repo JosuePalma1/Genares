@@ -98,7 +98,7 @@ export function EnlaceConsulta({ to, children, vistaIndependiente = false, ...pr
   </Link>;
 }
 
-export function BotonVolver({ respaldo = '/dashboard', children = 'Volver', className = '', cerrarPestana = false, ...props }) {
+export function BotonVolver({ respaldo = '/dashboard', children = 'Volver', className = '', cerrarPestana = false, antesDeVolver = confirmarDescarteCambiosConDialogo, ...props }) {
   const navegar = useNavigate();
   const { search } = useLocation();
 
@@ -109,7 +109,7 @@ export function BotonVolver({ respaldo = '/dashboard', children = 'Volver', clas
       rutaAnterior,
       rutaRespaldo: origenConsultaValido(new URLSearchParams(search).get('volver')) ?? respaldo,
     });
-    if (!(await confirmarDescarteCambiosConDialogo())) return;
+    if (!(await antesDeVolver())) return;
     if (cerrarPestana) {
       window.close();
       window.setTimeout(() => {

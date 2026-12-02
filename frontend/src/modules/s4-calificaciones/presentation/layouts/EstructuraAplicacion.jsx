@@ -172,7 +172,8 @@ export function EstructuraAplicacion({ children }) {
   const permisos = usarPermisosNavegacion();
   const [cabeceraOculta, ocultarCabecera] = useState(false);
   const avisoBorradores = avisoColaBorradores(usarSincronizacionBorradores());
-  const expedienteIndependiente = Boolean(matchPath('/trabajos/:idTrabajo', ubicacion.pathname))
+  const expedienteIndependiente = (Boolean(matchPath('/trabajos/:idTrabajo', ubicacion.pathname))
+    || ubicacion.pathname.startsWith('/evaluaciones/'))
     && new URLSearchParams(ubicacion.search).get('vista') === 'independiente';
   const esVistaEvaluacionesApi = ubicacion.pathname === '/mis-evaluaciones'
     || ubicacion.pathname.startsWith('/evaluaciones/') || ubicacion.pathname.startsWith('/resultados/');

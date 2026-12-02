@@ -8,6 +8,7 @@ import { usarValorDiferido } from '../hooks/usarValorDiferido';
 import { Paginador } from '../components/Paginador';
 import { SelectorPeriodo } from '../components/SelectorPeriodo';
 import { TarjetaMisEvaluaciones } from '../components/TarjetaMisEvaluaciones';
+import { BotonSubirPagina, usarDesplazamientoPagina } from '../components/DesplazamientoPagina';
 import { usarEvaluacionesTrabajoApi } from '../hooks/usarEvaluacionesApi';
 import { usarCapacidadesCorrecciones } from '../hooks/usarCapacidadesCorrecciones';
 import { EditorEvaluacionApi } from './EditorEvaluacionApi';
@@ -62,6 +63,7 @@ export function mensajeSeguroEvaluaciones(error) {
 }
 
 export function PaginaMisEvaluacionesApi() {
+  const { mostrarSubir, desplazarHasta } = usarDesplazamientoPagina();
   const [busqueda, establecerBusqueda] = useState('');
   // null = el periodo que el servidor considera actual (activo).
   const [periodo, establecerPeriodo] = useState(null);
@@ -138,6 +140,8 @@ export function PaginaMisEvaluacionesApi() {
           etapaEvaluacion={etapaEvaluacion} estadoEvaluacion={estadoEvaluacion} />)}
       </div>}
       {estado === 'listo' && <Paginador paginacion={consulta.paginacion} alCambiar={establecerPagina} deshabilitado={consulta.actualizando} etiqueta="Páginas de evaluaciones" />}
+      <BotonSubirPagina visible={mostrarSubir} desplazarHasta={desplazarHasta}
+        idInicio="mis-evaluaciones-busqueda" etiqueta="Subir al inicio de Mis evaluaciones" />
     </div>
   );
 }
@@ -315,17 +319,34 @@ export function PanelResultadoIndividualApi({ resultado }) {
         {resultado.estado === 'SIN_EVALUACIONES' && <EstadoVacio title="Sin evaluaciones registradas" description="No se muestra una calificación final." />}
         {resultado.estado === 'EN_PROGRESO' && <AlertaInstitucional tono="info" titulo="Evaluaciones en progreso">Las evaluaciones disponibles todavía no forman un resultado definitivo.</AlertaInstitucional>}
         {resultado.estado === 'EVALUACIONES_CERRADAS_INCOMPLETAS' && <AlertaInstitucional tono="warning" titulo="Faltan evaluaciones obligatorias">Las evaluaciones cerradas todavía no completan todas las etapas y evaluadores esperados.</AlertaInstitucional>}
-        <div className="evaluaciones-api-stage-results">
-          {resultado.etapas.map((etapa) => (
-            <article className="evaluaciones-api-stage-result-card" key={etapa.id}>
-              <div><span>Etapa {etapa.orden} · {etapa.codigo}</span><h3>{etapa.nombre}</h3><p>{etiquetaAlcanceEtapa(etapa.alcance)} · máximo {etapa.calificacionMaxima} puntos de esta etapa</p></div>
-              <InsigniaEstado estado={estadoLegible(etapa.estado)} />
-              <div className="evaluaciones-api-stage-grade"><span>Promedio presentado</span><strong><Calificacion valor={etapa.promedioEtapa?.presentado ?? null} /></strong></div>
-              {etapa.evaluadoresPendientes.length > 0 && <div className="evaluaciones-api-pending"><strong>Evaluadores pendientes</strong><ul>{etapa.evaluadoresPendientes.map((pendiente) => <li key={pendiente.idMiembroTribunal}>{nombreMiembro(miembrosPorId.get(pendiente.idMiembroTribunal), pendiente.posicion)} · {estadoAcademicoLegible(pendiente.causa)}</li>)}</ul></div>}
-              {etapa.alcance === 'TRABAJO_COMPARTIDO' && etapa.evaluaciones.some(({ traspaso }) => traspaso) && <p className="evaluaciones-api-transfer-note"><LockKeyhole size={15} aria-hidden="true" /> Calificación compartida recibida mediante el traspaso registrado.</p>}
-            </article>
-          ))}
-        </div>
+        {resultado.etapas.length > 0 && <div className="evaluaciones-api-tabla-notas" role="region" aria-label="Calificaciones por etapa" tabIndex={0}>
+          <table>
+            <thead><tr>
+              <th scope="col">Miembro del tribunal</th>
+              {resultado.etapas.map((etapa) => <th scope="col" key={etapa.id}>
+                {etapa.nombre}
+                {etapa.porcentaje != null && <small>Peso {Number(etapa.porcentaje)} %</small>}
+                {etapa.calificacionMaxima != null && Number(etapa.calificacionMaxima) !== Number(resultado.versionRubrica.escalaFinal ?? 10)
+                  && <small>Sobre {Number(etapa.calificacionMaxima)}</small>}
+              </th>)}
+            </tr></thead>
+            <tbody>
+              {miembros.map((miembro) => <tr key={miembro.idMiembroTribunal}>
+                <th scope="row">{nombreMiembro(miembro)}</th>
+                {resultado.etapas.map((etapa) => {
+                  const nota = etapa.evaluaciones.find((evaluacion) => evaluacion.idMiembroTribunal === miembro.idMiembroTribunal
+                    && evaluacion.calificacionUtilizada != null)?.calificacionUtilizada;
+                  const pendiente = etapa.evaluadoresPendientes.some((evaluador) => evaluador.idMiembroTribunal === miembro.idMiembroTribunal);
+                  return <td key={etapa.id}>{nota ?? (pendiente ? 'Pendiente' : '—')}</td>;
+                })}
+              </tr>)}
+            </tbody>
+            <tfoot><tr>
+              <th scope="row">Promedio por etapa</th>
+              {resultado.etapas.map((etapa) => <td key={etapa.id}><Calificacion valor={etapa.promedioEtapa?.presentado ?? null} /></td>)}
+            </tr></tfoot>
+          </table>
+        </div>}
         <div className="evaluaciones-api-final">
           <span>Resultado consultivo individual · sobre {Number(resultado.resultadoFinal?.calificacionMaxima ?? resultado.versionRubrica.escalaFinal ?? 10)}</span>
           <small>Calificación de consulta. La nota oficial se registra por el procedimiento institucional.</small>

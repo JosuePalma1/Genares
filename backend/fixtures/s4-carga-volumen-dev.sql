@@ -213,6 +213,28 @@ BEGIN
 END
 $$;
 
+-- Al cerrar una escrita compartida, el PDF requiere su traspaso a cada estudiante.
+-- También completa los traspasos faltantes al repetir el fixture sobre una carga anterior.
+INSERT INTO s4.traspasos_evaluacion_estudiante
+  (id, id_evaluacion, id_estudiante, id_proceso_evaluacion, traspasado_en)
+SELECT s4.uuid_fixture('carga-traspaso-' || e.id || '-' || est.id),
+       e.id, est.id, p.id, e.cerrada_en
+FROM generate_series(1, 200) AS trabajo(n)
+CROSS JOIN unnest(ARRAY['a', 'b']) AS miembro(letra)
+CROSS JOIN generate_series(1, 2) AS integrante(n)
+JOIN gen.estudiante est ON est.id = s4.uuid_fixture('carga-est-' || trabajo.n || '-' || integrante.n)
+JOIN s4.evaluaciones e ON e.id = s4.uuid_fixture('carga-ev-escrita-' || trabajo.n || '-' || miembro.letra)
+JOIN s4.procesos_evaluacion p ON p.id = e.id_proceso_evaluacion
+  AND p.asignacion_tema_id = s4.uuid_fixture('carga-asig-' || trabajo.n)
+WHERE e.estado = 'CERRADA' AND e.estado_registro = 1 AND e.calificacion_total IS NOT NULL
+  AND e.id_etapa_rubrica = s4.uuid_fixture('stage-written') AND e.id_estudiante IS NULL
+  AND s4.estudiante_pertenece_asignacion(p.asignacion_tema_id, est.id)
+  AND NOT EXISTS (
+    SELECT 1 FROM s4.traspasos_evaluacion_estudiante t
+    WHERE t.id_evaluacion = e.id AND t.id_estudiante = est.id
+  )
+ON CONFLICT DO NOTHING;
+
 DO $$
 DECLARE trabajos integer; estudiantes integer; evaluaciones integer; sesiones integer;
 BEGIN

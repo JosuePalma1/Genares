@@ -50,6 +50,9 @@ function esResumenEvaluaciones(resumen) {
       && (etapa.tipo === 'ESCRITA' ? etapa.idEstudiante === null : etapa.tipo === 'ORAL' && esUuidPostgres(etapa.idEstudiante))
       && (etapa.idEvaluador === null || esUuidPostgres(etapa.idEvaluador))
       && typeof etapa.requiereSesion === 'boolean'
+      && (etapa.personalizada === undefined || typeof etapa.personalizada === 'boolean')
+      && (etapa.calificacion == null || esDecimal(etapa.calificacion))
+      && (etapa.calificacionMaxima == null || esDecimal(etapa.calificacionMaxima))
       && ESTADOS_RESUMEN_EVALUACION.has(etapa.estado));
 }
 
@@ -229,6 +232,12 @@ function adaptarConsolidacionEstudiante(consolidacion) {
       && ['10.00', '20.00', '100.00'].includes(consolidacion.resultadoFinal.calificacionMaxima)
       && ['HALF_UP_A_DOS_DECIMALES','TRUNCAR_A_DOS_DECIMALES'].includes(consolidacion.resultadoFinal.redondeo));
     validarRacional(consolidacion.resultadoFinal.exacto);
+  }
+  if (consolidacion.notasPorEvaluador !== undefined) {
+    exigir(Array.isArray(consolidacion.notasPorEvaluador) && consolidacion.notasPorEvaluador.every(nota =>
+      objeto(nota) && esUuidPostgres(nota.idMiembroTribunal) && Number.isInteger(nota.posicion)
+      && typeof nota.nombres === 'string' && typeof nota.apellidos === 'string'
+      && (nota.calificacion === null || esDecimal(nota.calificacion))));
   }
   return consolidacion;
 }

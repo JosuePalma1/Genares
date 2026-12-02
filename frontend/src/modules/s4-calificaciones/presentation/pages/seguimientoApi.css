@@ -118,8 +118,45 @@
   margin-inline-start: auto;
 }
 
-.inicio-resumen-actualizando {
-  margin: 0 0 0.75rem;
+.inicio-resumen-metricas,
+.inicio-calendario-cuadricula {
+  position: relative;
+}
+
+.inicio-cargando {
+  position: absolute;
+  z-index: 1;
+  inset: 50% auto auto 50%;
+  transform: translate(-50%, -50%);
+  display: inline-flex;
+  align-items: center;
+  gap: .5rem;
+  padding: .45rem .75rem;
+  border: 1px solid var(--color-border-subtle);
+  border-radius: 999px;
+  background: var(--color-surface-raised, #fff);
+  box-shadow: var(--elevation-low);
+  color: var(--color-action-primary);
+  font-weight: 700;
+  pointer-events: none;
+}
+
+.inicio-cargando::before {
+  content: '';
+  inline-size: .85rem;
+  block-size: .85rem;
+  border: 2px solid currentColor;
+  border-inline-end-color: transparent;
+  border-radius: 50%;
+  animation: inicio-cargando-giro .75s linear infinite;
+}
+
+@keyframes inicio-cargando-giro {
+  to { transform: rotate(360deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .inicio-cargando::before { animation: none; }
 }
 
 .dashboard-api-page .inicio-indicador-principal,
@@ -184,6 +221,12 @@
   color: inherit;
   font: inherit;
   cursor: pointer;
+}
+
+.inicio-carreras button[aria-pressed="true"] {
+  border-color: var(--color-action-primary);
+  background: var(--color-action-primary);
+  color: #fff;
 }
 
 .modal-catalogo-fondo:has(> .inicio-detalle-modal) {
@@ -424,7 +467,7 @@
 }
 
 .inicio-calendario-dia:has(.inicio-calendario-puntos),
-.inicio-calendario-dia:hover:not(:disabled) {
+.inicio-calendario-dia:hover:not([aria-disabled="true"]) {
   background: var(--color-primary-soft, #e9f2fb);
   color: var(--color-primary, #164775);
 }

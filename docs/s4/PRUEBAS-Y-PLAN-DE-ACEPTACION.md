@@ -4,7 +4,7 @@
 
 ## Pruebas antes de actualizar la demo
 
-Usa la base local de desarrollo, expedientes ficticios y las cuentas configuradas en el entorno de prueba. Prepara una bina con dos miembros del tribunal, trabajos de TI y Software, salas distintas y una versión de rúbrica válida. Si cambias temporalmente un cupo o una política, registra su valor anterior para restaurarlo al terminar. Empieza por D-01 y D-02.
+Usa la base local de desarrollo, expedientes ficticios y los perfiles de prueba habilitados. Prepara una bina con dos miembros del tribunal, trabajos de TI y Software, salas distintas y una versión de rúbrica válida. Si cambias temporalmente un cupo o una política, registra su valor anterior para restaurarlo al terminar. Empieza por D-01 y D-02.
 
 | Caso | Qué hacer | Qué debería pasar |
 | --- | --- | --- |
@@ -15,9 +15,19 @@ Usa la base local de desarrollo, expedientes ficticios y las cuentas configurada
 | D-05 · Importación de rúbricas | En **Rúbricas → Nueva rúbrica**, carga la [plantilla Word](Plantillas-documentos/RUBRICA%20DEFENSA%20TRABAJO%20IC%205%20PUNTOS.docx) y su [equivalente PDF](Plantillas-documentos/RUBRICA%20DEFENSA%20TRABAJO%20IC%205%20PUNTOS.pdf). Revisa los máximos, completa los campos académicos y guarda una versión de prueba. Prueba además un PDF sin texto seleccionable. | Ambos formatos cargan 2 etapas, 5 categorías y 15 indicadores con las mismas ponderaciones. El archivo sin texto genera un aviso y conserva el editor. La rúbrica revisada queda como borrador y su vigencia se decide después. |
 | D-06 · Programación masiva | Con más de 100 trabajos habilitados de varias carreras, genera una propuesta con varias salas y modifica una fecha, hora o sala. Pulsa **Cambiar jornada** y elige **Seguir editando**. Excluye una fila, ocupa un horario propuesto desde otra sesión y guarda la selección. Repite el cambio de jornada y elige **Descartar cambios**. | La propuesta respeta las reservas y los cupos. Seguir editando conserva los ajustes y selecciones. Al guardar se validan nuevamente los cruces, las filas viables se guardan y la que entra en conflicto conserva su motivo en el borrador. Descartar cambios devuelve a la configuración de la jornada. |
 
+## Aceptación de Mis evaluaciones
+
+Estos casos quedan pendientes de ejecución. Empieza por ME-01 con una bina ficticia.
+
+| Caso | Qué hacer | Qué debería pasar |
+| --- | --- | --- |
+| ME-01 · Escrita individual en una bina | Usa una rúbrica con la etapa **Personalizada → Individual por estudiante** llamada **Escrita individual**. Desde **Mis evaluaciones**, abre la evaluación de cada integrante, registra dos notas distintas y ciérralas. Recarga, vuelve a abrir ambas y consulta **Resultados** por estudiante. | Cada botón muestra el nombre de la etapa y abre al estudiante correcto, incluso sin sustentación programada. Se conservan las dos notas y cada resultado muestra solo la nota escrita del estudiante correspondiente para ese evaluador. |
+| ME-02 · Acceso como docente del tribunal | Entra con una cuenta de docente asignada al trabajo. Guarda un borrador, vuelve a **Mis evaluaciones** y pulsa **Continuar borrador**. Cierra la evaluación y compara la nota en el botón **Ver evaluación** con la rúbrica que abre. | El docente retoma su propio borrador. El botón de consulta muestra la nota cerrada de la evaluación que abre. Las acciones para calificar se limitan al ámbito del docente. |
+| ME-03 · Oral con y sin programación | Usa una bina con solo un estudiante programado y con la etapa oral pendiente y habilitada para el docente. Prueba con la excepción **calificar oral sin programación** desactivada y luego actívala para el ámbito del trabajo. Restaura el valor inicial al terminar. | Con la excepción desactivada, solo el estudiante programado tiene **Calificar oral** y el otro figura **Por programar**. Con la excepción activa, ambos tienen su propio acceso a la evaluación oral. |
+
 ## Aceptación del reporte de cohortes de TI
 
-Usa **Seguimiento → Cohortes de TI**. En la rama de integración el servidor confirma el acceso con la identidad configurada. Las cuentas de demostración corresponden al entorno separado. Para comparar con los conteos de referencia, selecciona el Excel de TI entregado por Secretaría en una sesión local autorizada. Registra solo totales y estados en la evidencia.
+Usa **Seguimiento → Cohortes de TI**. Para comparar con los conteos de referencia, selecciona el Excel de TI entregado por Secretaría en una sesión local autorizada. Registra solo totales y estados en la evidencia.
 
 | Caso | Qué hacer | Qué debería pasar | Evidencia |
 | --- | --- | --- | --- |
@@ -40,6 +50,8 @@ Usa **Seguimiento → Cohortes de TI**. En la rama de integración el servidor c
 - [ ] Anotar el resultado de cada perfil en [Cómo registrar el resultado](#cómo-registrar-el-resultado). La carga con Superusuario ya está registrada en CT-01.
 
 El contraste con el cálculo manual de Secretaría y la verificación de deserción y reingreso quedan pendientes en CT-06 si solo se dispone del Excel entregado.
+
+Para CT-06, empezar comparando 2019-2 con Secretaría. El dashboard obtiene 45 graduaciones dentro del plazo de 91 ingresos regulares incluidos. Si los conteos difieren, pedir el plazo de graduación que usaron y cómo definieron los ingresos regulares. La transcripción también deja un [ejemplo de 2018-1 cuyo último semestre elegible requiere confirmación](cohortes-reglas-y-ejemplos.md#hallazgos-de-la-transcripción-de-secretaría).
 
 La [evidencia para la tesis](validaciones/cohortes-evidencia-tesis.md) recoge la captura y los resultados calculados con el archivo entregado.
 

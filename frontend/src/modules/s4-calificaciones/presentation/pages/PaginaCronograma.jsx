@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { Ban, CalendarDays, Clock3, FilePlus2, MapPin, Pencil, Printer, RefreshCw, Search, UsersRound } from 'lucide-react';
-import { DialogoGenares as Swal } from '../components/dialogos';
+import { Ban, CalendarDays, Clock3, FilePlus2, MapPin, Pencil, Printer, RefreshCw, Search, UsersRound, X } from 'lucide-react';
+import { avisarCampoInvalido, DialogoGenares as Swal } from '../components/dialogos';
 import { AlertaInstitucional, EncabezadoPagina, EnlaceConsulta } from '../components/interfaz';
 import { Paginador } from '../components/Paginador';
 import { ModalFormularioCatalogo } from '../components/ModalFormularioCatalogo';
 import { ModalProgramacionMasiva } from '../components/ModalProgramacionMasiva';
+import { BotonSubirPagina, usarDesplazamientoPagina } from '../components/DesplazamientoPagina';
 import { fechaHoyInstitucional, HORARIO_PROGRAMACION_PREDETERMINADO, rangoRapidoCronograma } from '../../domain/horarioProgramacion';
 import { codigoVisibleTrabajo, referenciaTrabajo } from '../../domain/etiquetasAcademicas';
 import { usarConfirmacionCierre } from '../../domain/cambiosSinGuardar';
@@ -35,6 +36,14 @@ const ESTADOS_FILTRO = new Set(['PROXIMA', 'EN_CURSO_O_PENDIENTE', 'CANCELADA'])
 const FORMATO_FECHA = /^\d{4}-\d{2}-\d{2}$/;
 const MAXIMO_RESULTADOS_TRABAJO = 8;
 const REQUISITOS_INICIALES = { confirmarAdvertencia: false, motivoExcepcion: '' };
+const TITULOS_IMPEDIMENTO_PROGRAMACION = {
+  EVALUACION_ORAL_INICIADA: 'Evaluación oral iniciada',
+  ESTADO_NO_PROGRAMADO: 'La sustentación ya no se puede editar',
+  LIMITE_SIMULTANEAS: 'Límite de sustentaciones alcanzado',
+  SALA_OCUPADA: 'Sala ocupada',
+  TRIBUNAL_OCUPADO: 'Tribunal ocupado',
+  ESTUDIANTE_OCUPADO: 'Estudiante ocupado',
+};
 const nuevoFormulario = () => ({ fechaProgramada: fechaHoyInstitucional(), horaProgramada: '10:00', sala: '', duracionEstimadaMinutos: 60, motivo: '' });
 const hayAlertaModal = () => Swal.isVisible() && Swal.getPopup()?.classList.contains('swal2-modal');
 
@@ -54,6 +63,110 @@ export function periodoEfectivoCronograma(periodoElegido, periodoAplicado) {
   if (periodoElegido) return periodoElegido;
   if (periodoAplicado === undefined) return '';
   return periodoAplicado ?? TODOS_LOS_PERIODOS;
+}
+
+function SelectorTrabajoCronograma({ campo, texto, alEscribir, alElegir, candidatos, total, cargando, error }) {
+  const [abierto, establecerAbierto] = useState(false);
+  const [posicion, establecerPosicion] = useState(null);
+  const [indice, establecerIndice] = useState(-1);
+  const opciones = candidatos.slice(0, MAXIMO_RESULTADOS_TRABAJO);
+  const idOpcion = (i) => `cronograma-trabajo-opcion-${i}`;
+  const opcionActiva = abierto && opciones[indice] ? idOpcion(indice) : undefined;
+
+  useLayoutEffect(() => {
+    if (!abierto || !campo.current) return undefined;
+    const entrada = campo.current;
+    const modal = entrada.closest('.modal-catalogo');
+    function ubicar() {
+      const rect = entrada.getBoundingClientRect();
+      const limites = modal.getBoundingClientRect();
+      if (rect.bottom <= limites.top || rect.top >= limites.bottom) {
+        establecerPosicion(null);
+        return;
+      }
+      const debajo = Math.min(window.innerHeight, limites.bottom) - rect.bottom - 12;
+      const encima = rect.top - Math.max(0, limites.top) - 12;
+      const arriba = debajo < 175 && encima > debajo;
+      establecerPosicion({
+        left: rect.left, width: rect.width, maxHeight: Math.min(280, arriba ? encima : debajo),
+        ...(arriba ? { bottom: window.innerHeight - rect.top + 4 } : { top: rect.bottom + 4 }),
+      });
+    }
+    ubicar();
+    modal.addEventListener('scroll', ubicar, { passive: true });
+    window.addEventListener('resize', ubicar);
+    return () => {
+      modal.removeEventListener('scroll', ubicar);
+      window.removeEventListener('resize', ubicar);
+    };
+  }, [abierto, campo]);
+
+  useEffect(() => {
+    if (opcionActiva) document.getElementById(opcionActiva)?.scrollIntoView({ block: 'nearest', behavior: 'instant' });
+  }, [opcionActiva]);
+
+  function cerrar() {
+    establecerAbierto(false);
+    establecerIndice(-1);
+  }
+
+  function seleccionar(id) {
+    cerrar();
+    alElegir(id);
+  }
+
+  function alPresionarTecla(evento) {
+    if (evento.key === 'ArrowDown' || evento.key === 'ArrowUp') {
+      evento.preventDefault();
+      establecerAbierto(true);
+      if (!opciones.length) return;
+      const paso = evento.key === 'ArrowDown' ? 1 : -1;
+      establecerIndice((anterior) => anterior < 0 && paso < 0 ? opciones.length - 1 : (anterior + paso + opciones.length) % opciones.length);
+    } else if (abierto && evento.key === 'Escape') {
+      evento.preventDefault();
+      cerrar();
+    } else if (abierto && evento.key === 'Enter') {
+      evento.preventDefault();
+      if (opciones[indice]) seleccionar(opciones[indice].idTrabajo);
+    }
+  }
+
+  return (
+    <div className="field">
+      <label htmlFor="cronograma-buscar-trabajo">Buscar trabajo habilitado</label>
+      <div className="cronograma-busqueda-trabajo">
+        <input id="cronograma-buscar-trabajo" ref={campo} data-enfoque-inicial type="text" role="combobox"
+          aria-autocomplete="list" aria-expanded={abierto} aria-controls={abierto ? 'cronograma-opciones-trabajo' : undefined}
+          aria-activedescendant={opcionActiva} autoComplete="off" value={texto}
+          onClick={() => establecerAbierto(true)} onBlur={cerrar} onKeyDown={alPresionarTecla}
+          onChange={(evento) => { alEscribir(evento.target.value); establecerIndice(-1); establecerAbierto(true); }}
+          placeholder="Código, título, carrera o estudiante" />
+        {abierto && (
+          <button className="cronograma-busqueda-cerrar" type="button" tabIndex={-1} aria-label="Cerrar lista de trabajos"
+            title="Cerrar lista de trabajos" onMouseDown={(evento) => evento.preventDefault()}
+            onClick={() => { cerrar(); campo.current?.focus({ preventScroll: true }); }}>
+            <X size={18} aria-hidden="true" />
+          </button>
+        )}
+      </div>
+      {abierto && posicion && (
+        <div className="cronograma-trabajos-flotante" style={posicion}>
+          {cargando ? <small role="status">Cargando trabajos…</small> : error ? <small role="alert">{error}</small>
+            : !opciones.length && <small role="status">{total ? 'No se encontraron trabajos para esa búsqueda.' : 'No hay trabajos habilitados con estudiantes pendientes de programar.'}</small>}
+          <ul id="cronograma-opciones-trabajo" className="cronograma-trabajos-encontrados" role="listbox" aria-label="Trabajos habilitados">
+            {!cargando && !error && opciones.map((trabajo, i) => (
+              <li key={trabajo.idTrabajo} id={idOpcion(i)} role="option" aria-selected={indice === i}
+                onMouseDown={(evento) => evento.preventDefault()} onClick={() => seleccionar(trabajo.idTrabajo)}>
+                <strong>{referenciaTrabajo(trabajo.trabajo)}</strong>
+                <span>{trabajo.carrera.nombre} · {personaLista(trabajo.estudiantesPendientes)}</span>
+              </li>
+            ))}
+          </ul>
+          {!cargando && !error && candidatos.length > opciones.length && <small>Mostrando {opciones.length} de {candidatos.length}. Afina la búsqueda para encontrar el trabajo.</small>}
+        </div>
+      )}
+    </div>
+  );
 }
 
 function mostrarFecha(fecha) {
@@ -101,6 +214,7 @@ function codigoPeriodo(filtros, id) {
 
 export default function PaginaCronograma() {
   const [parametrosUrl, establecerParametrosUrl] = useSearchParams();
+  const { mostrarSubir, desplazarHasta } = usarDesplazamientoPagina();
   const trabajoIdUrl = parametrosUrl.get('trabajoId') || '';
   const buscarUrl = parametrosUrl.get('buscar') || '';
   const nuevaUrl = parametrosUrl.get('nueva') === '1';
@@ -201,7 +315,7 @@ export default function PaginaCronograma() {
   const resultadoSala = disponibilidadSala?.consulta === consultaSala ? disponibilidadSala : null;
   const comprobandoSala = Boolean(consultaSala && !resultadoSala);
   const horarioOcupado = resultadoSala?.disponible === false;
-  const salaOcupada = horarioOcupado && resultadoSala.motivo !== 'LIMITE_SIMULTANEAS';
+  const salaOcupada = horarioOcupado && (!resultadoSala.motivo || resultadoSala.motivo === 'SALA_OCUPADA');
   const pendientesSeleccionado = trabajoSeleccionado?.estudiantesPendientes ?? [];
   const idsPendientesSeleccionado = pendientesSeleccionado.map(({ id }) => id).join(',');
   const tieneCambiosFormulario = idTrabajo !== formularioInicial.current.idTrabajo
@@ -229,7 +343,7 @@ export default function PaginaCronograma() {
           establecerDisponibilidadSala({ consulta: consultaSala, disponible });
           return;
         }
-        const titulo = motivo === 'LIMITE_SIMULTANEAS' ? 'Límite de sustentaciones alcanzado' : 'Sala ocupada';
+        const titulo = TITULOS_IMPEDIMENTO_PROGRAMACION[motivo] ?? 'Horario no disponible';
         const mensaje = resultado.mensaje ?? 'Otra sustentación coincide con ese horario. Cambie la sala, la hora o la duración.';
         establecerDisponibilidadSala({ consulta: consultaSala, disponible, motivo, titulo, mensaje });
         avisarDisponibilidad(titulo, mensaje);
@@ -390,14 +504,6 @@ export default function PaginaCronograma() {
       rango: null, desde: null, hasta: null, pagina: null });
   }
 
-  function avisarCampoInvalido(evento) {
-    evento.preventDefault();
-    const campo = evento.currentTarget.querySelector('input:invalid, select:invalid, textarea:invalid');
-    if (!campo || evento.target !== campo) return;
-    void Swal.fire({ icon: 'warning', title: 'Revise los datos de la sustentación', text: campo.validationMessage })
-      .then(() => campo.focus());
-  }
-
   async function guardar(evento) {
     evento.preventDefault();
     if (!puedeEditar || guardando || comprobandoSala || horarioOcupado) return;
@@ -449,7 +555,7 @@ export default function PaginaCronograma() {
         showConfirmButton: false,
       });
     } catch (error) {
-      await Swal.fire({ icon: 'error', title: 'No se guardó la programación', text: error.message });
+      await Swal.fire({ icon: 'error', title: 'No se guardó la programación', text: error.details?.join(' ') || error.message });
     } finally {
       establecerGuardando(false);
     }
@@ -499,10 +605,9 @@ export default function PaginaCronograma() {
 
   return (
     <div className="cronograma-page">
-      <div className="cronograma-screen-only">
+      <div className="cronograma-screen-only" id="cronograma-inicio" tabIndex={-1}>
         <EncabezadoPagina
           title="Cronograma de sustentaciones"
-          description="Organice, consulte e imprima las sustentaciones programadas."
           actions={(
             <div className="cronograma-header-actions">
               <button className="button button-outline" type="button" onClick={() => void cargarListado()} disabled={cargando}>
@@ -522,6 +627,8 @@ export default function PaginaCronograma() {
             </div>
           )}
         />
+        <BotonSubirPagina visible={mostrarSubir} desplazarHasta={desplazarHasta}
+          idInicio="cronograma-inicio" etiqueta="Volver arriba del cronograma" />
 
         {capacidad && !capacidad.puedeAdministrar && (
           <AlertaInstitucional tono="warning" titulo="Edición no disponible">
@@ -564,32 +671,9 @@ export default function PaginaCronograma() {
               <button ref={cambiarTrabajoRef} className="button button-outline" type="button" onClick={() => establecerIdTrabajo('')}>Cambiar trabajo</button>
             </div>
           ) : (
-            <div className="field">
-              <label htmlFor="cronograma-buscar-trabajo">Buscar trabajo habilitado</label>
-              <input id="cronograma-buscar-trabajo" ref={buscadorTrabajoRef} data-enfoque-inicial type="search"
-                value={buscarTrabajo} onChange={(evento) => establecerBuscarTrabajo(evento.target.value)}
-                placeholder="Código, título, carrera o estudiante" />
-              {cargandoTrabajos ? <small role="status">Cargando trabajos…</small> : errorTrabajos ? (
-                <small role="alert">{errorTrabajos}</small>
-              ) : <>
-                {candidatosEncontrados.length > 0 && (
-                  <ul className="cronograma-trabajos-encontrados" aria-label="Trabajos habilitados">
-                    {candidatosEncontrados.slice(0, MAXIMO_RESULTADOS_TRABAJO).map((trabajo) => (
-                      <li key={trabajo.idTrabajo}>
-                        <button type="button" onClick={() => establecerIdTrabajo(trabajo.idTrabajo)}>
-                          <strong>{referenciaTrabajo(trabajo.trabajo)}</strong>
-                          <span>{trabajo.carrera.nombre} · {personaLista(trabajo.estudiantesPendientes)}</span>
-                        </button>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-                {candidatosEncontrados.length > MAXIMO_RESULTADOS_TRABAJO && <small>Mostrando {MAXIMO_RESULTADOS_TRABAJO} de {candidatosEncontrados.length}. Afina la búsqueda para encontrar el trabajo.</small>}
-                {candidatosEncontrados.length === 0 && <small role="status">
-                  {trabajosDisponibles.length === 0 ? 'No hay trabajos habilitados con estudiantes pendientes de programar.' : 'No se encontraron trabajos para esa búsqueda.'}
-                </small>}
-              </>}
-            </div>
+            <SelectorTrabajoCronograma campo={buscadorTrabajoRef} texto={buscarTrabajo} alEscribir={establecerBuscarTrabajo}
+              alElegir={establecerIdTrabajo} candidatos={candidatosEncontrados} total={trabajosDisponibles.length}
+              cargando={cargandoTrabajos} error={errorTrabajos} />
           )}
 
           {!idEdicion && trabajoSeleccionado?.politicaProgramacion && (
@@ -663,9 +747,9 @@ export default function PaginaCronograma() {
                 onChange={(evento) => establecerFormulario((actual) => ({ ...actual, sala: evento.target.value }))} placeholder="Ej. Sala 2" required />
             </div>
             <div className="field">
-              <label htmlFor="cronograma-duracion"><Clock3 size={16} /> Duración estimada (minutos)</label>
+              <label htmlFor="cronograma-duracion"><Clock3 size={16} /> Duración (min)</label>
               <input id="cronograma-duracion" className="input" type="number" min="1" max="240" step="1" value={formulario.duracionEstimadaMinutos} onChange={(evento) => establecerFormulario((actual) => ({ ...actual, duracionEstimadaMinutos: evento.target.value }))} required />
-              <small>Predeterminada: 60 minutos. Puede definir entre 1 y 240.</small>
+              <small>De 1 a 240 minutos.</small>
             </div>
           </div>
           {idEdicion && (

@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useState } from 'react';
-import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Link, useParams, useSearchParams } from 'react-router-dom';
 import {
   ArrowRight, BookOpenCheck, CalendarClock, Check, CheckCircle2, ChevronDown, FileClock, FileSearch, GraduationCap,
   RefreshCw, UserRound, UsersRound,
@@ -11,14 +11,15 @@ import { origenConsultaValido } from '../../domain/navegacionRetorno';
 import { usarPaginaTrabajosApi, usarTrabajoApi } from '../hooks/usarTrabajosApi';
 import { usarEvaluacionesTrabajoApi } from '../hooks/usarEvaluacionesApi';
 import { getJsonApi, postJsonApi, ErrorConexionApi, ErrorRespuestaApi } from '../services/clienteHttp';
-import { consultarDocumentos } from '../services/documentosApi';
+import { consultarDocumentos, obtenerPdfVersionRubrica } from '../services/documentosApi';
 import { usarTrazabilidadTrabajoApi } from '../hooks/usarTrazabilidadTrabajoApi';
 import { usarValorDiferido } from '../hooks/usarValorDiferido';
 import { Paginador } from '../components/Paginador';
 import { ModalFormularioCatalogo } from '../components/ModalFormularioCatalogo';
-import { DialogoGenares } from '../components/dialogos';
 import { SelectorPeriodo } from '../components/SelectorPeriodo';
 import { RubricasPdfEstudiante } from '../components/RubricasPdfEstudiante';
+import { BotonPdf } from '../components/BotonPdf';
+import { BotonSubirPagina, usarDesplazamientoPagina } from '../components/DesplazamientoPagina';
 import './trabajosApi.css';
 
 export const TRABAJOS_POR_PAGINA = 25;
@@ -405,6 +406,7 @@ function FiltroTutor({ tutores, valor, alCambiar }) {
 
 export function PaginaTrabajosApi() {
   const [parametros, establecerParametros] = useSearchParams();
+  const { mostrarSubir, desplazarHasta } = usarDesplazamientoPagina();
   const leer = (clave, maximo = 160) => (parametros.get(clave) ?? '').slice(0, maximo);
   const busqueda = leer('buscar');
   const estadoFiltro = leer('estado', 40);
@@ -452,7 +454,7 @@ export function PaginaTrabajosApi() {
 
   return (
     <div className="trabajos-page">
-      <header className="trabajos-api-cabecera">
+      <header className="trabajos-api-cabecera" id="trabajos-api-inicio" tabIndex={-1}>
         <h1>Trabajos de titulación</h1>
         <div className="field trabajos-api-buscador">
           <label htmlFor="trabajos-api-busqueda">Buscar trabajo, estudiante, tutor o evaluador</label>
@@ -463,6 +465,9 @@ export function PaginaTrabajosApi() {
           <RefreshCw size={16} aria-hidden="true" /> Actualizar
         </button>
       </header>
+
+      <BotonSubirPagina visible={mostrarSubir} desplazarHasta={desplazarHasta}
+        idInicio="trabajos-api-inicio" etiqueta="Volver arriba del listado de trabajos" />
 
       <section className="trabajos-filters" aria-labelledby="trabajos-api-filtros">
         <header>
@@ -577,21 +582,12 @@ function IdentidadEstudianteTrabajo({ trabajo, estudiante }) {
   );
 }
 
-function pestanaOrigenExpediente() {
-  const origen = window.opener;
-  try {
-    return origen && !origen.closed && origen.location.origin === window.location.origin ? origen : null;
-  } catch {
-    return null;
-  }
-}
-
 export function PaginaDetalleTrabajoApi() {
   const { idTrabajo } = useParams();
-  const navegar = useNavigate();
   const [parametros] = useSearchParams();
-  const [tribunalAbierto, establecerTribunalAbierto] = useState(false);
-  const [estudiantesAbierto, establecerEstudiantesAbierto] = useState(false);
+  const [seccionResaltada, establecerSeccionResaltada] = useState('');
+  const temporizadorResaltado = useRef(null);
+  const { mostrarSubir, desplazarHasta } = usarDesplazamientoPagina();
   const [estudianteActa, establecerEstudianteActa] = useState(null);
   const [idResultado, establecerIdResultado] = useState(null);
   const independiente = parametros.get('vista') === 'independiente';
@@ -600,6 +596,20 @@ export function PaginaDetalleTrabajoApi() {
   const trabajo = consultaTrabajo.trabajo;
   const puedeConsultarEvaluaciones = Boolean(trabajo?.idVersionRubrica && trabajo.estadoTribunal === 'CONFIRMADO');
   const consultaEvaluaciones = usarEvaluacionesTrabajoApi(puedeConsultarEvaluaciones ? trabajo.id : null);
+
+  useEffect(() => () => window.clearTimeout(temporizadorResaltado.current), []);
+
+  function irASeccion(id) {
+    const destino = document.getElementById(id);
+    const barra = document.getElementById('trabajo-detalle-inicio');
+    if (!destino || !barra) return;
+    const margenSuperior = (Number.parseFloat(window.getComputedStyle(barra).top) || 0) + barra.offsetHeight + 12;
+    const top = window.scrollY + destino.getBoundingClientRect().top - margenSuperior;
+    desplazarHasta(top, () => destino.focus({ preventScroll: true }));
+    window.clearTimeout(temporizadorResaltado.current);
+    establecerSeccionResaltada(id);
+    temporizadorResaltado.current = window.setTimeout(() => establecerSeccionResaltada(''), 2400);
+  }
 
   if (consultaTrabajo.estado !== 'listo') return (
     <div className="trabajo-detail-page">
@@ -642,47 +652,16 @@ export function PaginaDetalleTrabajoApi() {
       ? `${rutaEvaluacion}/oral/${estudiantesConSustentacionHabilitada[0].id}`
       : rutaEvaluacion;
   const origenEvaluacion = independiente ? origenConsultaValido(parametros.get('volver')) : null;
-  const enlaceEvaluacion = origenEvaluacion ? `${destinoEvaluacion}?${new URLSearchParams({ volver: origenEvaluacion })}` : destinoEvaluacion;
-  const tipoEvaluacion = evaluacionOralHabilitada ? 'oral' : 'escrita';
-
-  async function confirmarIngresoEvaluacion(evento) {
-    evento.preventDefault();
-    const destino = evento.currentTarget.href;
-    const puedeCerrarPestana = independiente && Boolean(pestanaOrigenExpediente());
-    const respuesta = await DialogoGenares.fire({
-      icon: 'question',
-      title: `¿Calificar la evaluación ${tipoEvaluacion}?`,
-      text: puedeCerrarPestana
-        ? `Estás a punto de ir a calificar la evaluación ${tipoEvaluacion}. Esta pestaña se cerrará y la evaluación se abrirá en la pestaña de origen.`
-        : `Estás a punto de ir a calificar la evaluación ${tipoEvaluacion} en esta misma pestaña.`,
-      showCancelButton: true,
-      confirmButtonText: 'Aceptar',
-      cancelButtonText: 'Cancelar',
-    });
-    if (!respuesta.isConfirmed) return;
-
-    const origen = puedeCerrarPestana && pestanaOrigenExpediente();
-    if (origen) {
-      try {
-        origen.location.assign(destino);
-        window.close();
-        window.setTimeout(() => {
-          if (!window.closed) navegar(enlaceEvaluacion, { replace: true });
-        }, 150);
-        return;
-      } catch {
-        // La pestaña de origen puede haber cambiado mientras se confirmaba.
-      }
-    }
-    navegar(enlaceEvaluacion, { replace: independiente });
-  }
+  const enlaceEvaluacion = `${destinoEvaluacion}?${new URLSearchParams({
+    vista: 'independiente', volver: origenEvaluacion ?? '/trabajos',
+  })}`;
 
   return (
     <div className="pagina-detalle-trabajo trabajo-detail-page">
-      <div className="trabajo-detalle-retorno">
+      <div className="trabajo-detalle-retorno" id="trabajo-detalle-inicio" tabIndex={-1}>
         {volver}
         {puedeConsultarEvaluaciones && (
-          <Link className="button button-primary" to={enlaceEvaluacion} onClick={confirmarIngresoEvaluacion}>
+          <Link className="button button-primary" to={enlaceEvaluacion} target="_blank" rel="noopener">
             <BookOpenCheck size={17} aria-hidden="true" />
             {evaluacionOralHabilitada ? 'Evaluación oral' : 'Evaluación escrita'}
           </Link>
@@ -693,25 +672,8 @@ export function PaginaDetalleTrabajoApi() {
         description={codigoVisibleTrabajo(trabajo.codigo) || undefined}
       />
 
-      <ModalFormularioCatalogo abierto={tribunalAbierto} titulo="Tribunal del trabajo" descripcion={referenciaTrabajo(trabajo)}
-        etiquetaSeccion="" className="trabajo-tribunal-modal" alCerrar={() => establecerTribunalAbierto(false)}
-        acciones={<button className="button button-outline" type="button" onClick={() => establecerTribunalAbierto(false)}>Cerrar</button>}>
-        <ConsultaTribunalTrabajo trabajo={trabajo} />
-      </ModalFormularioCatalogo>
-
-      <ModalFormularioCatalogo abierto={estudiantesAbierto} titulo="Estudiantes del trabajo" descripcion={referenciaTrabajo(trabajo)}
-        etiquetaSeccion="" className="trabajo-estudiantes-modal" alCerrar={() => establecerEstudiantesAbierto(false)}
-        acciones={<button className="button button-outline" type="button" onClick={() => establecerEstudiantesAbierto(false)}>Cerrar</button>}>
-        {trabajo.estudiantes.length > 0 ? (
-          <div className="trabajo-participant-list">
-            {trabajo.estudiantes.map((estudiante) => (
-              <article key={estudiante.id}>
-                <IdentidadEstudianteTrabajo trabajo={trabajo} estudiante={estudiante} />
-              </article>
-            ))}
-          </div>
-        ) : <p>No hay estudiantes asociados a este trabajo.</p>}
-      </ModalFormularioCatalogo>
+      <BotonSubirPagina visible={mostrarSubir} desplazarHasta={desplazarHasta}
+        idInicio="trabajo-detalle-inicio" etiqueta="Volver arriba del expediente" />
 
       {estudianteActa && <ModalRequisitosActa trabajoId={trabajo.id} estudiante={estudianteActa} alCerrar={() => establecerEstudianteActa(null)} />}
       {resultadoSeleccionado && (
@@ -720,18 +682,27 @@ export function PaginaDetalleTrabajoApi() {
 
       <section className="trabajo-kpi-grid" aria-label="Resumen del expediente">
         <article className="trabajo-kpi-interactivo">
-          <button type="button" className="trabajo-kpi-accion" aria-haspopup="dialog" onClick={() => establecerEstudiantesAbierto(true)}>
+          <button type="button" className="trabajo-kpi-accion" aria-controls="trabajo-api-seccion-estudiantes" onClick={() => irASeccion('trabajo-api-seccion-estudiantes')}>
             <UsersRound size={20} aria-hidden="true" /><span>Estudiantes</span><strong>{trabajo.estudiantes.length}</strong><small>Asociados al trabajo</small>
             <ArrowRight className="trabajo-kpi-flecha" size={16} aria-hidden="true" />
           </button>
         </article>
         <article className="trabajo-kpi-interactivo">
-          <button type="button" className="trabajo-kpi-accion" aria-haspopup="dialog" onClick={() => establecerTribunalAbierto(true)}>
+          <button type="button" className="trabajo-kpi-accion" aria-controls="trabajo-api-seccion-tribunal" onClick={() => irASeccion('trabajo-api-seccion-tribunal')}>
             <UsersRound size={20} aria-hidden="true" /><span>Tribunal confirmado</span><strong>{trabajo.miembrosTribunal.length}</strong><small>{estadoAcademicoLegible(trabajo.estadoTribunal, 'Sin asignación activa')}</small>
             <ArrowRight className="trabajo-kpi-flecha" size={16} aria-hidden="true" />
           </button>
         </article>
-        <article><BookOpenCheck size={20} /><span>Versión de rúbrica</span><strong>{trabajo.idVersionRubrica ? trabajo.versionRubrica : 'Sin fijar'}</strong><small>{estadoAcademicoLegible(trabajo.estadoVersionRubrica, 'Sin versión asociada')}</small></article>
+        {trabajo.idVersionRubrica ? (
+          <article className="trabajo-kpi-interactivo">
+            <BotonPdf className="trabajo-kpi-accion" etiqueta={`Abrir rúbrica en blanco ${trabajo.versionRubrica ?? ''}`.trim()}
+              obtenerPdf={() => obtenerPdfVersionRubrica(trabajo.idVersionRubrica)}>
+              <BookOpenCheck size={20} aria-hidden="true" /><span>Versión de rúbrica</span><strong>{trabajo.versionRubrica ?? 'Versión asignada'}</strong>
+              <small>{estadoAcademicoLegible(trabajo.estadoVersionRubrica, 'Abrir PDF en blanco')}</small>
+              <ArrowRight className="trabajo-kpi-flecha" size={16} aria-hidden="true" />
+            </BotonPdf>
+          </article>
+        ) : <article><BookOpenCheck size={20} aria-hidden="true" /><span>Versión de rúbrica</span><strong>Sin fijar</strong><small>Sin versión asociada</small></article>}
         <article><CalendarClock size={20} /><span>Sustentación</span><strong>{estadoAcademicoLegible(trabajo.programacion?.estado, 'Sin programación')}</strong><small>{trabajo.programacion ? `${trabajo.programacion.fechaProgramada} · ${trabajo.programacion.horaProgramada}` : 'No hay registro asociado'}</small></article>
       </section>
 
@@ -786,7 +757,8 @@ export function PaginaDetalleTrabajoApi() {
           </dl>
         </section>
 
-        <section className="trabajo-detail-card trabajo-estudiantes-panel" aria-labelledby="trabajo-api-participantes">
+        <section id="trabajo-api-seccion-estudiantes" tabIndex={-1} aria-labelledby="trabajo-api-participantes"
+          className={`trabajo-detail-card trabajo-estudiantes-panel${seccionResaltada === 'trabajo-api-seccion-estudiantes' ? ' trabajo-seccion-resaltada' : ''}`}>
           <header><h2 id="trabajo-api-participantes">Estudiantes</h2><UsersRound size={22} aria-hidden="true" /></header>
           <div className="trabajo-participant-list">
             {trabajo.estudiantes.map((estudiante) => (
@@ -816,7 +788,8 @@ export function PaginaDetalleTrabajoApi() {
 
       <AvanceTrabajoApi trabajo={trabajo} consultaEvaluaciones={consultaEvaluaciones} />
 
-      <section className="trabajo-tribunal-panel" aria-labelledby="trabajo-api-tribunal">
+      <section id="trabajo-api-seccion-tribunal" tabIndex={-1} aria-labelledby="trabajo-api-tribunal"
+        className={`trabajo-tribunal-panel${seccionResaltada === 'trabajo-api-seccion-tribunal' ? ' trabajo-seccion-resaltada' : ''}`}>
         <header><div><span className="section-kicker">Relación de tribunal</span><h2 id="trabajo-api-tribunal">Miembros confirmados</h2><p>{trabajo.estadoTribunal ? estadoAcademicoLegible(trabajo.estadoTribunal) : 'No existe una asignación activa registrada.'}</p></div></header>
         {trabajo.miembrosTribunal.length ? (
           <TarjetasMiembrosConfirmados miembros={trabajo.miembrosTribunal} consultaEvaluaciones={consultaEvaluaciones} />

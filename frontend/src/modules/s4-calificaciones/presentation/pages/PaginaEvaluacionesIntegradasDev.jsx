@@ -220,7 +220,7 @@ function usarEvaluacionIndividual({ activo = true, asignacionId, tipo, etapa, in
       setAviso({ tipo: 'exito', texto: cerrar
         ? 'Evaluación cerrada.' : 'Borrador guardado en PostgreSQL.' });
       setRecarga((actual) => actual + 1);
-      return guardada;
+      return cerrar ? guardada : true;
     } catch (error) {
       registrarResultado(error);
       setAviso({ tipo: 'error', texto: error?.message ?? (cerrar ? 'No fue posible confirmar el cierre.' : 'No fue posible guardar el borrador.') });
@@ -233,28 +233,33 @@ function usarEvaluacionIndividual({ activo = true, asignacionId, tipo, etapa, in
   return { evaluacion, revision, editable, bloqueadoSinSesion, guardando, estadoLocal, cambiado, completo, cerrado, avisoRespaldo, aviso, sincronizacion, revisionBaseLocal, descartarCambios, guardar, seleccionNoDisponible, calificaciones, observaciones, cambiarNota, contextoCargado, claveRespaldo, confirmarCambio, consolidado, escalaConsolidado, estudiante, resultadoEstudiante };
 }
 
-function AccionesEvaluacion({ modelo, etiqueta, cierreSecundario, indicadores, redDisponible, datos, sinConexion, estado, evaluador, setRecarga }) {
+function AccionesEvaluacion({ modelo, etiqueta, cierreSecundario, indicadores, subtotalEscrito, redDisponible, datos, sinConexion, estado, evaluador, setRecarga }) {
   const { evaluacion, revision, editable, guardando, estadoLocal, cambiado, completo, cerrado, avisoRespaldo, aviso, sincronizacion, revisionBaseLocal, descartarCambios, guardar, seleccionNoDisponible } = modelo;
+  const estadoGuardado = guardando ? 'Sincronizando con el servidor…' : sincronizacion.texto;
   return <>
-            <div className="em-acciones">
-              <span>Estado: <strong>{evaluacion?.estado ?? 'Sin borrador'}</strong> · Revisión {revision}</span>
+            <div className={subtotalEscrito ? 'em-acciones em-barra-escrita' : 'em-acciones'}>
+              {subtotalEscrito ? <div className="em-barra-estado">
+                <div><strong>{subtotalEscrito}</strong><span>{indicadores.filter(({ id }) => modelo.calificaciones[id] != null && modelo.calificaciones[id] !== '').length} de {indicadores.length} indicadores</span></div>
+                <p role="status">{cerrado ? 'Evaluación cerrada' : estadoGuardado}</p>
+                {datos.puedeCerrarEvaluaciones && !cerrado && !completo && <p>Completa los indicadores para cerrar.</p>}
+              </div> : <span>Estado: <strong>{evaluacion?.estado ?? 'Sin borrador'}</strong> · Revisión {revision}</span>}
               <div className="em-botones">
                 <button className={etiqueta === 'oral' ? "button button-outline" : "button button-primary"} type="button" onClick={() => void guardar()} disabled={!editable || guardando || (!estadoLocal && !cambiado) || !redDisponible || estadoLocal === ESTADO_LOCAL.CONFLICTO || indicadores.length === 0}>
-                  <CloudUpload size={17}/>{guardando ? 'Guardando…' : etiqueta === 'oral' ? 'Guardar como borrador' : `Guardar borrador ${etiqueta}`}</button>
+                  <CloudUpload size={17}/>{guardando ? 'Guardando…' : etiqueta === 'oral' ? 'Guardar como borrador' : 'Guardar borrador'}</button>
                 {!cierreSecundario && datos.puedeCerrarEvaluaciones && !cerrado && <button className={etiqueta === 'oral' ? "button button-primary" : "button button-outline"} type="button"
                   disabled={!editable || guardando || !completo || sinConexion || estado.desdeCopia || estadoLocal === ESTADO_LOCAL.CONFLICTO} onClick={() => void guardar(true)}>
-                  {etiqueta === 'oral' ? 'Terminar de calificar' : 'Cerrar evaluación escrita'}
+                  {etiqueta === 'oral' ? 'Terminar de calificar' : 'Cerrar evaluación'}
                 </button>}
               </div>
             </div>
             {cerrado && evaluacion.cerradaEn && <p className="em-ayuda">
               Cierre de {evaluador.nombre} · {new Date(evaluacion.cerradaEn).toLocaleString('es-CO')}
             </p>}
-            {datos.puedeCerrarEvaluaciones && !cerrado && !completo && <p className="em-ayuda">
+            {!subtotalEscrito && datos.puedeCerrarEvaluaciones && !cerrado && !completo && <p className="em-ayuda">
               Completa todos los indicadores para cerrar.
             </p>}
             {!datos.puedeGuardarBorradores && <p className="em-ayuda"><ShieldAlert size={16}/> Para guardar, activa la identidad técnica local únicamente en tu base de desarrollo.</p>}
-            <p className="em-pendiente" role="status">{guardando ? 'Sincronizando con el servidor…' : sincronizacion.texto}</p>
+            {!subtotalEscrito && <p className="em-pendiente" role="status">{estadoGuardado}</p>}
             {editable && (sinConexion || estado.desdeCopia) && <p>Conéctate para enviar el cierre definitivo de la evaluación.</p>}
             {seleccionNoDisponible && <p role="alert">El borrador seleccionado requiere una etapa, estudiante o evaluador que no está disponible con esta cuenta.</p>}
             {estadoLocal === ESTADO_LOCAL.CONFLICTO && <p role="alert">
@@ -274,6 +279,8 @@ function AccionesEvaluacion({ modelo, etiqueta, cierreSecundario, indicadores, r
 
 function EvaluacionIntegrada({ tipo = 'ORAL', etapaInicial, evaluadorInicial }) {
   const { asignacionId, idEstudiante } = useParams();
+  const [parametros] = useSearchParams();
+  const independiente = parametros.get('vista') === 'independiente';
   const [estado, setEstado] = useState({ status: 'cargando', datos: null, error: null });
   const [recarga, setRecarga] = useState(0);
   const [etapaId, setEtapaId] = useState(etapaInicial);
@@ -319,6 +326,28 @@ function EvaluacionIntegrada({ tipo = 'ORAL', etapaInicial, evaluadorInicial }) 
   const modelos = bina ? [primero, segundo] : [primero];
   const porEstudiante = Object.fromEntries(modelos.map((m) => [m.estudiante?.id, m]));
   const confirmarCambio = () => modelos.every((m) => m.confirmarCambio());
+  async function confirmarSalida() {
+    const borradores = modelos.filter((modelo) => !modelo.cerrado && (modelo.cambiado || modelo.estadoLocal));
+    const respuesta = await DialogoGenares.fire({
+      icon: 'warning',
+      title: '¿Salir de la evaluación?',
+      text: borradores.length
+        ? 'Estás a punto de salir. Los cambios se guardarán como borrador antes de cerrar la pestaña.'
+        : 'Estás a punto de salir de la evaluación. La pestaña se cerrará.',
+      showCancelButton: true,
+      confirmButtonText: borradores.length ? 'Guardar borrador y salir' : 'Salir',
+      cancelButtonText: 'Seguir evaluando',
+    });
+    if (!respuesta.isConfirmed) return false;
+    for (const modelo of borradores) {
+      if (!(await modelo.guardar())) {
+        await DialogoGenares.fire({ icon: 'warning', title: 'No se confirmó el guardado del borrador',
+          text: 'La pestaña seguirá abierta para que puedas revisar el estado del guardado.' });
+        return false;
+      }
+    }
+    return true;
+  }
   const { calificaciones, observaciones, cambiarNota, editable, contextoCargado, claveRespaldo, guardando, estadoLocal, cerrado } = primero;
 
   const tieneNota = (modelo, id) => modelo.calificaciones[id] != null && modelo.calificaciones[id] !== '';
@@ -391,13 +420,16 @@ function EvaluacionIntegrada({ tipo = 'ORAL', etapaInicial, evaluadorInicial }) 
     datos.etapas.some((etapaActual) => etapaActual.id === e.idEtapaRubrica && etapaActual.kind === 'ESCRITA'));
 
   return <div className="evaluaciones-mer-page">
-    <EncabezadoPagina title="Rúbrica y evaluación"
+    <EncabezadoPagina title={tipo === 'ESCRITA' ? etapa?.nombre ?? 'Evaluación escrita' : 'Rúbrica y evaluación'}
       description={datos?.tema}
-      breadcrumbs={[{ etiqueta: 'Trabajos', to: '/trabajos' }, { etiqueta: 'Expediente', to: `/trabajos/${asignacionId}` }, 'Rúbrica y evaluación']}
-      actions={<><BotonVolver respaldo="/mis-evaluaciones" /><details className="em-opciones">
+      breadcrumbs={tipo === 'ORAL' ? [{ etiqueta: 'Trabajos', to: '/trabajos' }, { etiqueta: 'Expediente', to: `/trabajos/${asignacionId}` }, 'Rúbrica y evaluación'] : undefined}
+      actions={<><BotonVolver respaldo="/mis-evaluaciones" cerrarPestana={independiente}
+        antesDeVolver={independiente ? confirmarSalida : undefined}
+        disabled={independiente && modelos.some((modelo) => modelo.guardando)} /><details className="em-opciones">
         <summary>Opciones</summary>
         <Link to={`/trabajos/${asignacionId}`}>Ver expediente</Link>
-        <Link to={tipo === 'ORAL' ? `/evaluaciones/${asignacionId}/escrita` : `/evaluaciones/${asignacionId}`}>
+        <Link to={`/evaluaciones/${asignacionId}${tipo === 'ORAL' ? '/escrita' : ''}${independiente
+          ? `?${new URLSearchParams({ vista: 'independiente', volver: parametros.get('volver') ?? '/mis-evaluaciones' })}` : ''}`}>
           {tipo === 'ORAL' ? 'Ver evaluación escrita' : 'Ver evaluación oral'}
         </Link>
         <button className="button button-outline" type="button" onClick={() => {
@@ -414,7 +446,10 @@ function EvaluacionIntegrada({ tipo = 'ORAL', etapaInicial, evaluadorInicial }) 
       alSiguiente={porEstudiante[resumenCierre.siguienteId]?.editable ? continuarConSiguiente : undefined} />}
     {estado.status === 'listo' && datos && <>
       <section className="card em-seccion">
-        <h2><UserRound size={20}/> {etapa?.kind === 'PERSONALIZADA' ? etapa.nombre : `Evaluación ${etiqueta}`}</h2>
+        {tipo === 'ESCRITA' ? <div className="em-contexto-escrito">
+          <h2><UserRound size={20}/> {datos.estudiantes.map(({ nombre }) => nombre).join(' / ') || 'Sin estudiantes registrados'}</h2>
+          {datos.estudiantes.length > 1 && <p>La calificación escrita se aplica a ambos estudiantes.</p>}
+        </div> : <h2><UserRound size={20}/> {etapa?.kind === 'PERSONALIZADA' ? etapa.nombre : `Evaluación ${etiqueta}`}</h2>}
         <div className="em-selectores">
           {tipo === 'ORAL' && !bina && <div className="field"><label htmlFor="em-estudiante">Estudiante</label>
             <select className="select" id="em-estudiante" value={estudiante?.id ?? ''} onChange={(e) => {
@@ -432,7 +467,7 @@ function EvaluacionIntegrada({ tipo = 'ORAL', etapaInicial, evaluadorInicial }) 
         {etapa?.kind === 'ORAL' && modelos.every((m) => m.bloqueadoSinSesion) ?
           <EstadoVacio title="Sustentación sin programar" description="Programa la sustentación para habilitar la calificación oral." /> :
           !etapa ? <EstadoVacio title="Sin etapa" description="Esta rúbrica no tiene una etapa para esta evaluación."/> :
-          <form onSubmit={(evento) => { evento.preventDefault(); }} className={tipo === 'ORAL' ? 'em-form em-oral' : 'em-form'}>
+          <form onSubmit={(evento) => { evento.preventDefault(); }} className={tipo === 'ORAL' ? 'em-form em-oral' : 'em-form em-escrita'}>
             {bina ? <FormularioRubricaComparativa rubrica={rubricaFormulario} etapaId={etapa.id} mostrarObservaciones={false}
               estudiantes={datos.estudiantes.map((e) => ({ ...e, nombres: e.nombre, apellidos: '' }))}
               formularios={porEstudiante}
@@ -459,7 +494,7 @@ function EvaluacionIntegrada({ tipo = 'ORAL', etapaInicial, evaluadorInicial }) 
               className="em-rubrica-formulario"
               idPrefix="em-mer-oral"
             />}
-            {modelos.map((modelo) => <section key={modelo.estudiante?.id ?? 'escrita'}>
+            {modelos.map((modelo) => <section className="em-controles-evaluacion" key={modelo.estudiante?.id ?? 'escrita'}>
               {bina && <h3>{modelo.estudiante.nombre} · {sumarCalificaciones(modelo.calificaciones, indicadores).toFixed(2)} / {maximoEtapa(rubricaFormulario, etapa.id).toFixed(2)}</h3>}
               {tipo === 'ORAL' && indicadores.length > 0 && <details className="em-comentario">
                 <summary>Comentario final de {modelo.estudiante?.nombre} (opcional){modelo.observaciones[indicadores.at(-1).id] ? ' · registrado' : ''}</summary>
@@ -471,7 +506,8 @@ function EvaluacionIntegrada({ tipo = 'ORAL', etapaInicial, evaluadorInicial }) 
                 {indicadores.slice(0, -1).filter((i) => modelo.observaciones[i.id]).map((i) =>
                   <p key={i.id}><strong>{i.label || i.descripcion}</strong> · {modelo.observaciones[i.id]}</p>)}
               </details>}
-              <AccionesEvaluacion {...contexto} modelo={modelo} etiqueta={etiqueta} cierreSecundario={tipo === 'ORAL'} />
+              <AccionesEvaluacion {...contexto} modelo={modelo} etiqueta={etiqueta} cierreSecundario={tipo === 'ORAL'}
+                subtotalEscrito={tipo === 'ESCRITA' ? `${sumarCalificaciones(modelo.calificaciones, indicadores).toFixed(2)} / ${maximoEtapa(rubricaFormulario, etapa.id).toFixed(2)}` : undefined} />
               {tipo === 'ORAL' && modelo.evaluacion?.estado === 'CERRADA' && modelo.evaluacion.total != null && !estado.desdeCopia && (
                 <button className="button button-outline" type="button"
                   onClick={() => abrirResumen([{ estudiante: modelo.estudiante, total: modelo.evaluacion.total }])}>

@@ -23,10 +23,12 @@ export function adaptarResumenSeguimientoApi(respuesta) {
 
 export function crearServicioSeguimientoApi({ getJson, habilitado = true } = {}) {
   return {
-    async resumen(periodo, { signal } = {}) {
+    async resumen(periodo, { signal, carrera } = {}) {
       if (!habilitado || typeof getJson !== 'function') throw new ErrorRespuestaApi();
-      const consulta = periodo ? `?${new URLSearchParams({ periodo })}` : '';
-      return adaptarResumenSeguimientoApi(await getJson(`/seguimiento/resumen${consulta}`, { signal }));
+      const consulta = new URLSearchParams();
+      if (periodo) consulta.set('periodo', periodo);
+      if (carrera) consulta.set('carrera', carrera);
+      return adaptarResumenSeguimientoApi(await getJson(`/seguimiento/resumen${consulta.size ? `?${consulta}` : ''}`, { signal }));
     },
   };
 }

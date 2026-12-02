@@ -41,7 +41,7 @@ describe('Mis evaluaciones paginadas en el servidor', () => {
     });
     const html = render();
     expect(html.includes('Calificar oral')).toBe(oralSinSesion);
-    expect(html.includes('Falta programar la sustentación')).toBe(!oralSinSesion);
+    expect(html.includes('Por programar')).toBe(!oralSinSesion);
   });
 
   it('pide la primera página del período actual con el adaptador de evaluaciones', () => {
@@ -54,12 +54,28 @@ describe('Mis evaluaciones paginadas en el servidor', () => {
     expect(html).toContain('Sistema de prueba');
     expect(html).toContain('Calificar oral');
     expect(html.match(/Continuar borrador/g)).toHaveLength(1);
-    expect(html).toContain('Tribunal y rúbrica');
+    expect(html).not.toContain('Ver detalle');
+    expect(html).not.toContain('Estado: 1');
     expect(html).toContain('1 trabajo');
     expect(html).toContain('Estado de evaluación');
     expect(html).not.toContain('Ver resultado');
     expect(html).toContain('2026-2 (actual)');
     expect(html).not.toContain('Páginas de evaluaciones');
+  });
+
+  it('resume una sola vez la falta de programación cuando toda la bina está en espera', () => {
+    const idBina = '22000000-0000-4000-8000-000000000002';
+    usarPaginaTrabajosApi.mockReturnValue({ estado: 'listo', filtros, trabajos: [{
+      ...trabajo, oralSinSesion: false,
+      estudiantes: [...trabajo.estudiantes, { id: idBina, nombres: 'María', apellidos: 'Vera' }],
+      resumenEvaluaciones: { ...trabajo.resumenEvaluaciones, etapas: [
+        ...trabajo.resumenEvaluaciones.etapas,
+        { ...trabajo.resumenEvaluaciones.etapas[1], idEstudiante: idBina },
+      ] },
+    }] });
+    const html = render();
+    expect(html.match(/Por programar/g)).toHaveLength(1);
+    expect(html).not.toContain('Calificar oral');
   });
 
   it('asocia la oral y el resultado únicamente al estudiante correspondiente', () => {
@@ -80,7 +96,44 @@ describe('Mis evaluaciones paginadas en el servidor', () => {
     expect(html).not.toContain(`/resultados/${trabajo.id}/${idBina}`);
   });
 
-  it('ofrece la rúbrica del puesto asignado antes de calificar', () => {
+  it('abre la escrita personalizada para cada estudiante sin exigir sustentación', () => {
+    const idBina = '22000000-0000-4000-8000-000000000002';
+    const escritaIndividual = { ...trabajo.resumenEvaluaciones.etapas[1], personalizada: true,
+      nombre: 'Escrita individual', requiereSesion: false };
+    usarPaginaTrabajosApi.mockReturnValue({ estado: 'listo', filtros, trabajos: [{
+      ...trabajo, oralSinSesion: false,
+      estudiantes: [...trabajo.estudiantes, { id: idBina, nombres: 'María', apellidos: 'Vera' }],
+      resumenEvaluaciones: { ...trabajo.resumenEvaluaciones,
+        etapas: [escritaIndividual, { ...escritaIndividual, idEstudiante: idBina }] },
+    }] });
+    const html = render();
+    expect(html).toContain('Calificar · Escrita individual de Andrea Vera');
+    expect(html).toContain('Calificar · Escrita individual de María Vera');
+    expect(html).toContain(`/oral/${idEstudiante}?etapa=${idOral}`);
+    expect(html).toContain(`/oral/${idBina}?etapa=${idOral}`);
+    expect(html).not.toContain('Calificar oral');
+    expect(html).not.toContain('Por programar');
+  });
+
+  it('distingue los accesos a la escrita y a cada oral cerrada con su nota', () => {
+    const idBina = '22000000-0000-4000-8000-000000000002';
+    const [escrita, oral] = trabajo.resumenEvaluaciones.etapas;
+    usarPaginaTrabajosApi.mockReturnValue({ estado: 'listo', filtros, trabajos: [{
+      ...trabajo,
+      estudiantes: [...trabajo.estudiantes, { id: idBina, nombres: 'María', apellidos: 'Vera' }],
+      resumenEvaluaciones: { ...trabajo.resumenEvaluaciones, etapas: [
+        { ...escrita, estado: 'CERRADA', calificacion: '4.25', calificacionMaxima: '5.00' },
+        { ...oral, estado: 'CERRADA', calificacion: '0.00', calificacionMaxima: '5.00' },
+        { ...oral, idEstudiante: idBina, estado: 'CERRADA', calificacion: '4.75', calificacionMaxima: '5.00' },
+      ] },
+    }] });
+    const html = render();
+    expect(html).toContain('Ver evaluación escrita [4,25 / 5,00]');
+    expect(html).toContain('Ver evaluación oral [0,00 / 5,00] de Andrea Vera');
+    expect(html).toContain('Ver evaluación oral [4,75 / 5,00] de María Vera');
+  });
+
+  it('muestra los datos secundarios en la tarjeta y reserva los PDF para el expediente', () => {
     const asignado = { ...trabajo.miembrosTribunal[0], posicion: 1 };
     const otro = { idMiembroTribunal: '33000000-0000-4000-8000-000000000002', posicion: 2, nombres: 'Jurado', apellidos: 'Dos' };
     usarPaginaTrabajosApi.mockReturnValue({ estado: 'listo', filtros, trabajos: [{
@@ -91,8 +144,11 @@ describe('Mis evaluaciones paginadas en el servidor', () => {
       ] },
     }] });
     const html = render();
-    expect(html).toContain('Ver rúbrica PDF de Andrea Vera · Jurado Uno');
-    expect(html).not.toContain('Ver rúbrica PDF de Andrea Vera · Jurado Dos');
+    expect(html).toContain('<dt>Tribunal</dt><dd>Jurado Uno / Jurado Dos</dd>');
+    expect(html).toContain('<dt>Modalidad</dt><dd>Proyecto</dd>');
+    expect(html).toContain('<dt>Rúbrica</dt><dd>Rúbrica TI · 1</dd>');
+    expect(html).not.toContain('Ver rúbrica PDF');
+    expect(html).not.toContain('<details');
   });
 
   it('muestra el paginador con varias páginas y el error recuperable sin estado vacío', () => {

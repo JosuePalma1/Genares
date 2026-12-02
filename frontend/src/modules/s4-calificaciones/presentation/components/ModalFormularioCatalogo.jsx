@@ -59,6 +59,7 @@ export function ModalFormularioCatalogo({
     function alPresionarTecla(evento) {
       if (DialogoGenares.isVisible() && DialogoGenares.getPopup()?.classList.contains('swal2-modal')) return;
       if (evento.key === 'Escape') {
+        if (evento.target instanceof Element && evento.target.closest('[role="combobox"][aria-expanded="true"]')) return;
         evento.preventDefault();
         if (!guardandoRef.current) cierreRef.current?.();
         return;

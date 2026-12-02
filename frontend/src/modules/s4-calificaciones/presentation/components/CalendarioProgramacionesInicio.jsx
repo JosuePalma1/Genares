@@ -47,7 +47,7 @@ function ModalSustentacionesDelDia({ fecha, sesiones, alCerrar }) {
   );
 }
 
-export function CalendarioProgramacionesInicio({ periodo, total }) {
+export function CalendarioProgramacionesInicio({ periodo, total, carreraId, actualizando }) {
   const hoy = fechaHoyInstitucional();
   const [mes, establecerMes] = useState(() => hoy.slice(0, 7));
   const [seleccion, establecerSeleccion] = useState(null);
@@ -59,16 +59,17 @@ export function CalendarioProgramacionesInicio({ periodo, total }) {
   const numeroMes = inicio.getUTCMonth();
   const fin = new Date(Date.UTC(anio, numeroMes + 1, 0));
   const hasta = fechaIso(fin);
-  const clave = `${mes}:${periodo}:${intento}`;
+  const clave = `${mes}:${periodo}:${carreraId ?? ''}:${intento}`;
   const actual = consulta?.clave === clave ? consulta : null;
+  const porDiaVisible = actual ? actual.porDia : consulta?.porDia;
 
   useEffect(() => {
     const controlador = new AbortController();
-    listarProgramacionesApi({ desde, hasta }, { signal: controlador.signal }).then(({ elementos }) => {
+    listarProgramacionesApi({ desde, hasta, carreraId }, { signal: controlador.signal }).then(({ elementos }) => {
       if (controlador.signal.aborted) return;
       const porDia = new Map();
       for (const sesion of elementos) {
-        if (periodo !== 'TODOS' && sesion.periodo.codigo !== periodo) continue;
+        if ((periodo !== 'TODOS' && sesion.periodo.codigo !== periodo) || (carreraId && sesion.carrera.id !== carreraId)) continue;
         const fecha = sesion.fechaProgramada;
         if (!porDia.has(fecha)) porDia.set(fecha, []);
         porDia.get(fecha).push(sesion);
@@ -78,7 +79,7 @@ export function CalendarioProgramacionesInicio({ periodo, total }) {
       if (!controlador.signal.aborted) establecerConsulta({ clave, error: true });
     });
     return () => controlador.abort();
-  }, [desde, hasta, periodo, clave]);
+  }, [desde, hasta, periodo, carreraId, clave]);
 
   function cambiarMes(desplazamiento) {
     establecerSeleccion(null);
@@ -89,28 +90,30 @@ export function CalendarioProgramacionesInicio({ periodo, total }) {
     <section className="seguimiento-api-section" aria-labelledby="dashboard-api-agenda">
       <header className="inicio-calendario-cabecera">
         <h2 id="dashboard-api-agenda">Programaciones</h2>
-        <Link to="/cronograma" target="_blank" rel="noopener noreferrer" className="button button-outline button-sm">
+        <Link to={carreraId ? `/cronograma?${new URLSearchParams({ carreraId })}` : '/cronograma'} target="_blank" rel="noopener noreferrer" className="button button-outline button-sm">
           Abrir cronograma <ExternalLink size={14} aria-hidden="true" /><span className="sr-only"> (nueva pestaña)</span>
         </Link>
       </header>
-      <p className="inicio-calendario-total">{total > 0 ? `${total} ${total === 1 ? 'programación registrada' : 'programaciones registradas'} en el período.` : 'No hay programaciones registradas en el período.'}</p>
+      <p className="inicio-calendario-total">{total > 0
+        ? `${total} ${total === 1 ? 'programación registrada' : 'programaciones registradas'} en el período.`
+        : 'No hay programaciones registradas en el período.'}</p>
       <div className="inicio-calendario-mes">
         <button type="button" className="button button-outline button-sm" aria-label="Mes anterior" onClick={() => cambiarMes(-1)}><ChevronLeft size={17} aria-hidden="true" /></button>
         <h3 aria-live="polite">{formatoMes.format(inicio)}</h3>
         <button type="button" className="button button-outline button-sm" aria-label="Mes siguiente" onClick={() => cambiarMes(1)}><ChevronRight size={17} aria-hidden="true" /></button>
         <button type="button" className="button button-outline button-sm inicio-calendario-hoy" onClick={() => establecerMes(hoy.slice(0, 7))}>Hoy</button>
       </div>
-      {!actual && <p role="status" className="seguimiento-api-status">Cargando sustentaciones…</p>}
       {actual?.error && <div role="alert" className="seguimiento-api-error">
         <strong>No fue posible cargar las sustentaciones.</strong>
         <button className="button button-outline button-sm" type="button" onClick={() => establecerIntento((valor) => valor + 1)}>Reintentar</button>
       </div>}
       <div className="inicio-calendario-cuadricula" aria-busy={!actual}>
+        {!actual && !actualizando && <span className="inicio-cargando" role="status">Cargando…</span>}
         {DIAS_SEMANA.map((etiqueta) => <span key={etiqueta} className="inicio-calendario-semana" aria-hidden="true">{etiqueta}</span>)}
         {Array.from({ length: fin.getUTCDate() }, (_, indice) => {
           const dia = indice + 1;
           const fecha = `${mes}-${String(dia).padStart(2, '0')}`;
-          const sesiones = actual?.porDia?.get(fecha) ?? [];
+          const sesiones = porDiaVisible?.get(fecha) ?? [];
           const cantidad = sesiones.length;
           const nombre = formatoDia.format(fechaUtc(fecha));
           const estados = [...new Set(sesiones.map(estadoSesion))];
@@ -119,7 +122,8 @@ export function CalendarioProgramacionesInicio({ periodo, total }) {
               style={dia === 1 ? { gridColumnStart: ((inicio.getUTCDay() + 6) % 7) + 1 } : undefined}
               aria-current={fecha === hoy ? 'date' : undefined} aria-haspopup="dialog"
               aria-label={`${nombre}, ${cantidad} ${cantidad === 1 ? 'sustentación' : 'sustentaciones'}`}
-              disabled={!actual?.porDia} onClick={() => establecerSeleccion({ fecha, sesiones, clave })}>
+              aria-disabled={!actual?.porDia || undefined}
+              onClick={actual?.porDia ? () => establecerSeleccion({ fecha, sesiones, clave }) : undefined}>
               <span>{dia}</span>
               {estados.length > 0 && (
                 <span className="inicio-calendario-puntos" aria-hidden="true">

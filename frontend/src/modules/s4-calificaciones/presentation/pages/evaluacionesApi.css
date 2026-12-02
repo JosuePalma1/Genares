@@ -12,20 +12,33 @@
 .evaluaciones-api-filtros { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr)); align-items: end; gap: .75rem 1rem; margin-bottom: 1rem; }
 .mis-evaluaciones-filtros-resumen { grid-column: 1 / -1; }
 .mis-evaluaciones-filtros-resumen p { margin: 0; }
-.mis-evaluaciones-tarjeta { display: grid; gap: 1rem; }
-.mis-evaluaciones-meta, .mis-evaluaciones-etapa { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem .75rem; min-width: 0; }
-.mis-evaluaciones-meta { color: var(--text-muted, #526273); margin-bottom: .4rem; }
-.mis-evaluaciones-tarjeta h2, .mis-evaluaciones-tarjeta dd { overflow-wrap: anywhere; }
+.mis-evaluaciones-tarjeta { display: grid; gap: .75rem; }
+.mis-evaluaciones-tarjeta :is(h2, h3, p, dd, small, strong, span) { overflow-wrap: anywhere; }
+.mis-evaluaciones-estudiantes { margin: .25rem 0 0; font-weight: 600; }
+.mis-evaluaciones-meta { margin: .15rem 0 0; color: var(--text-muted, #526273); font-size: .85rem; }
+.mis-evaluaciones-etapa { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem .6rem; min-width: 0; }
+.mis-evaluaciones-etapas { min-width: 0; border-top: 1px solid #e1e8ee; }
+.mis-evaluaciones-etapas > .mis-evaluaciones-fila { padding-block: .5rem; }
+.mis-evaluaciones-etapas > .mis-evaluaciones-fila + .mis-evaluaciones-fila { border-top: 1px solid #e1e8ee; }
 .mis-evaluaciones-fila { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .5rem 1rem; }
-.mis-evaluaciones-grupo { display: grid; gap: .65rem; border-top: 1px solid #e1e8ee; padding-top: .8rem; }
+.mis-evaluaciones-etapas .mis-evaluaciones-etapa { flex: 1 1 14rem; }
+.mis-evaluaciones-etapas .button { min-height: 2.25rem; padding: .4rem .7rem; }
+.mis-evaluaciones-grupo { display: grid; gap: .5rem; border-top: 1px solid #e1e8ee; margin-top: .75rem; padding-top: .75rem; }
 .mis-evaluaciones-grupo h3 { font-size: 1rem; margin: 0; }
 .mis-evaluaciones-etapa small, .mis-evaluaciones-sesion { color: var(--text-muted, #526273); }
-.mis-evaluaciones-etapa small { flex-basis: 100%; }
-.mis-evaluaciones-detalles { border-top: 1px solid #e1e8ee; padding-top: .75rem; }
-.mis-evaluaciones-detalles summary { width: fit-content; cursor: pointer; font-weight: 600; }
-.mis-evaluaciones-detalles dl { display: grid; gap: .6rem; margin-bottom: 0; }
-.mis-evaluaciones-detalles dt { font-weight: 600; }
-.mis-evaluaciones-detalles dd { margin: 0; }
+.mis-evaluaciones-etapa :is(small, .mis-evaluaciones-sesion) { flex-basis: 100%; }
+.mis-evaluaciones-datos { border-top: 1px solid #e1e8ee; padding-top: .6rem; font-size: .82rem; }
+.mis-evaluaciones-datos dl {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
+  gap: .45rem 1rem;
+  margin: 0;
+  color: var(--text-muted, #526273);
+}
+.mis-evaluaciones-datos dt { display: inline; margin-inline-end: .45em; color: var(--text, #172b40); font-weight: 650; }
+.mis-evaluaciones-datos dd { display: inline; margin: 0; }
+.mis-evaluaciones-detalles { margin-top: .5rem; }
+.mis-evaluaciones-detalles summary { width: fit-content; cursor: pointer; color: var(--brand, #153e62); font-weight: 600; }
 .evaluaciones-api-search input { width: 100%; min-width: 0; min-height: 2.8rem; padding: .7rem .8rem; border: 1px solid var(--border, #dfe5e1); border-radius: .6rem; font: inherit; }
 .evaluaciones-api-search p { margin: 0; color: var(--text-muted, #617067); overflow-wrap: anywhere; }
 .evaluaciones-api-search .evaluaciones-api-error { color: #a82c27; }
@@ -81,6 +94,14 @@
 .evaluaciones-api-final { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; margin-top: 1rem; padding: 1rem; border-radius: .7rem; background: #eef5f1; }
 .evaluaciones-api-final strong { font-size: 1.5rem; }
 .evaluaciones-api-final .evaluaciones-api-no-final { font-size: 1rem; text-align: right; }
+.evaluaciones-api-tabla-notas { margin-top: 1rem; overflow-x: auto; border: 1px solid var(--border, #dfe5e1); border-radius: .7rem; }
+.evaluaciones-api-tabla-notas table { width: 100%; border-collapse: collapse; }
+.evaluaciones-api-tabla-notas :is(th, td) { padding: .6rem clamp(.4rem, 2vw, 1rem); text-align: center; }
+.evaluaciones-api-tabla-notas th:first-child { text-align: start; overflow-wrap: anywhere; }
+.evaluaciones-api-tabla-notas tr > * { border-block-end: 1px solid var(--border, #dfe5e1); }
+.evaluaciones-api-tabla-notas small { display: block; color: var(--text-muted, #526273); font-weight: 400; }
+.evaluaciones-api-tabla-notas tfoot { background: #f5f8f6; font-weight: 650; }
+.evaluaciones-api-tabla-notas tfoot tr > * { border-block-end: 0; }
 .evaluaciones-api-exact { color: var(--text-muted, #617067); font-size: .85rem; overflow-wrap: anywhere; }
 .evaluaciones-api-write { display: grid; gap: 1rem; }
 .evaluaciones-api-write-badge, .evaluaciones-api-read-badge { display: inline-flex; align-items: center; gap: .35rem; width: fit-content; flex: none; padding: .35rem .55rem; border-radius: 999px; font-size: .82rem; font-weight: 650; }

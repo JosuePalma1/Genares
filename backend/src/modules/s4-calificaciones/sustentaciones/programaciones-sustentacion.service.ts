@@ -51,6 +51,7 @@ const HORARIO_PROGRAMACION_VIGENTE = `(
   LIMIT 1
 )`;
 const MENSAJE_SALA_OCUPADA = 'La sala ya tiene una sustentación cuyo intervalo se solapa con el horario solicitado.';
+const conflictoProgramacion = (message: string) => new ConflictException({ message, details: [message] });
 
 /**
  * Trabajos vigentes con proceso visible: mismos filtros de visibilidad que CONSULTA_TRABAJOS_MER.
@@ -535,25 +536,9 @@ export class ProgramacionesSustentacionService {
           FROM s4.programaciones_sustentacion WHERE "id" = $1 AND estado_registro = 1 FOR UPDATE
         `, [id]) as Array<{ id: string; idTrabajo: string; estado: EstadoSustentacion; duracionEstimadaMinutos: number }>;
         if (!actual) throw new NotFoundException('No existe la programación solicitada.');
-        if (actual.estado !== EstadoSustentacion.PROGRAMADA) {
-          throw new ConflictException('Solo se puede modificar una sustentación que permanece programada.');
-        }
+        const bloqueo = await this.bloqueoReprogramacion(manager, actual.id, actual.estado);
+        if (bloqueo) throw conflictoProgramacion(bloqueo.mensaje);
         validarHorarioProgramacion(fecha, hora, proceso?.horarioProgramacion);
-
-        const [oral] = await manager.query(`
-          SELECT EXISTS (
-            SELECT 1 FROM s4.evaluaciones evaluacion
-            LEFT JOIN s4.etapas_rubrica etapa ON etapa."id" = evaluacion."id_etapa_rubrica"
-            WHERE evaluacion.id_proceso_evaluacion = $1
-              AND (evaluacion."etapa" = 'ORAL' OR etapa."kind" = 'ORAL')
-              AND evaluacion.id_estudiante IN (
-                SELECT pe.id_estudiante FROM s4.programacion_estudiante pe
-                WHERE pe.programacion_sustentacion_id = $2 AND pe.estado_registro = 1)
-          ) AS "iniciada"
-        `, [actual.idTrabajo, actual.id]) as Array<{ iniciada: boolean }>;
-        if (oral?.iniciada) {
-          throw new ConflictException('No se puede cambiar la programación después de iniciar una evaluación oral.');
-        }
 
         const duracionEstimadaMinutos = dto.duracionEstimadaMinutos === undefined
           ? actual.duracionEstimadaMinutos
@@ -661,10 +646,37 @@ export class ProgramacionesSustentacionService {
     const sala = validarSalaProgramada(dto.sala);
     const duracion = validarDuracionEstimada(dto.duracionEstimadaMinutos ?? DURACION_ESTIMADA_PREDETERMINADA_MINUTOS);
     this.exigirFinMismoDia(hora, duracion);
-    const idTrabajo = dto.idProgramacion ? String((await this.obtener(dto.idProgramacion)).idTrabajo) : dto.idTrabajo;
+    const manager = this.dataSource.manager;
+    const programacion = dto.idProgramacion ? await this.obtener(dto.idProgramacion) : null;
+    const idTrabajo = programacion ? String(programacion.idTrabajo) : dto.idTrabajo;
+    if (programacion && dto.idProgramacion) {
+      const bloqueo = await this.bloqueoReprogramacion(manager, dto.idProgramacion, programacion.estado);
+      if (bloqueo) return { disponible: false, ...bloqueo };
+    }
     if (idTrabajo && !dto.idProgramacion) await this.exigirTrabajoEnAlcance(idTrabajo);
-    const conflicto = await this.conflictoHorario(this.dataSource.manager, fecha, hora, sala, duracion, idTrabajo, dto.idProgramacion);
+    const conflicto = await this.conflictoHorario(manager, fecha, hora, sala, duracion, idTrabajo, dto.idProgramacion);
     return conflicto ? { disponible: false, ...conflicto } : { disponible: true };
+  }
+
+  private async bloqueoReprogramacion(manager: EntityManager, id: string, estado: unknown) {
+    if (estado !== EstadoSustentacion.PROGRAMADA) {
+      return { motivo: 'ESTADO_NO_PROGRAMADO', mensaje: 'Solo se puede modificar una sustentación que permanece programada.' };
+    }
+    const [oral] = await manager.query(`
+      SELECT EXISTS (
+        SELECT 1 FROM s4.programaciones_sustentacion sesion
+        JOIN s4.evaluaciones evaluacion ON evaluacion.id_proceso_evaluacion = sesion.id_proceso_evaluacion
+        LEFT JOIN s4.etapas_rubrica etapa ON etapa.id = evaluacion.id_etapa_rubrica
+        WHERE sesion.id = $1
+          AND (evaluacion.etapa = 'ORAL' OR etapa.kind = 'ORAL')
+          AND evaluacion.id_estudiante IN (
+            SELECT pe.id_estudiante FROM s4.programacion_estudiante pe
+            WHERE pe.programacion_sustentacion_id = sesion.id AND pe.estado_registro = 1)
+      ) AS "iniciada"
+    `, [id]) as Array<{ iniciada: boolean }>;
+    if (oral?.iniciada) {
+      return { motivo: 'EVALUACION_ORAL_INICIADA', mensaje: 'No se puede cambiar la programación después de iniciar una evaluación oral.' };
+    }
   }
 
   private exigirFinMismoDia(hora: string, duracion: number): void {
@@ -692,15 +704,8 @@ export class ProgramacionesSustentacionService {
       SELECT pg_advisory_xact_lock(hashtext(lower(btrim($1::text))))
     `, [sala]);
 
-    const conflicto = await this.conflictoHorario(manager, fecha, hora, sala, duracionEstimadaMinutos, idTrabajo, excluirId);
-    if (conflicto) throw new ConflictException(conflicto.mensaje);
-    if (idTrabajo) {
-      const [personas] = await manager.query(CONSULTA_CRUCE_PERSONAS, [
-        fecha, hora, duracionEstimadaMinutos, idTrabajo, excluirId ?? null, participantes ?? null,
-      ]) as Array<{ tribunal: boolean; estudiante: boolean }>;
-      if (personas?.tribunal) throw new ConflictException('Un miembro del tribunal tiene otra sustentación en ese horario.');
-      if (personas?.estudiante) throw new ConflictException('Un estudiante tiene otra sustentación en ese horario.');
-    }
+    const conflicto = await this.conflictoHorario(manager, fecha, hora, sala, duracionEstimadaMinutos, idTrabajo, excluirId, participantes);
+    if (conflicto) throw conflictoProgramacion(conflicto.mensaje);
   }
 
   private async conflictoHorario(
@@ -711,6 +716,7 @@ export class ProgramacionesSustentacionService {
     duracionEstimadaMinutos: number,
     idTrabajo?: string,
     excluirId?: string,
+    participantes?: string[],
   ) {
     if (await this.salaOcupada(manager, fecha, hora, sala, duracionEstimadaMinutos, excluirId)) {
       return { motivo: 'SALA_OCUPADA', mensaje: MENSAJE_SALA_OCUPADA };
@@ -724,6 +730,13 @@ export class ProgramacionesSustentacionService {
           motivo: 'LIMITE_SIMULTANEAS',
           mensaje: `En ese horario se alcanza el límite de ${cupo.limite} sustentaciones simultáneas para este cupo.`,
         };
+      }
+      if (excluirId || participantes) {
+        const [personas] = await manager.query(CONSULTA_CRUCE_PERSONAS, [
+          fecha, hora, duracionEstimadaMinutos, idTrabajo, excluirId ?? null, participantes ?? null,
+        ]) as Array<{ tribunal: boolean; estudiante: boolean }>;
+        if (personas?.tribunal) return { motivo: 'TRIBUNAL_OCUPADO', mensaje: 'Un miembro del tribunal tiene otra sustentación en ese horario.' };
+        if (personas?.estudiante) return { motivo: 'ESTUDIANTE_OCUPADO', mensaje: 'Un estudiante tiene otra sustentación en ese horario.' };
       }
     }
   }

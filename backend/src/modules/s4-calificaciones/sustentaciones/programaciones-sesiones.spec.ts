@@ -34,10 +34,11 @@ function preparar(
   });
   const manager = { query };
   const dataSource = {
+    manager,
     transaction: (_nivel: string, trabajo: (m: typeof manager) => unknown) => trabajo(manager),
   } as unknown as DataSource;
   const servicio = new ProgramacionesSustentacionService(dataSource, {} as TrabajosService);
-  jest.spyOn(servicio, 'obtener').mockResolvedValue({ id: SESION });
+  jest.spyOn(servicio, 'obtener').mockResolvedValue({ id: SESION, idTrabajo: TRABAJO, estado: 'PROGRAMADA' });
   const llamada = (fragmento: string) => query.mock.calls.find(([sql]) => sql.includes(fragmento));
   return { servicio, query, llamada };
 }
@@ -110,6 +111,13 @@ describe('creación de sesiones por estudiante', () => {
 describe('reprogramación', () => {
   const cambio = { fechaProgramada: '2026-12-16', horaProgramada: '10:00', sala: 'Sala 2' };
 
+  it('informa el bloqueo por evaluación oral antes de ofrecer el guardado', async () => {
+    const { servicio } = preparar([], true);
+    await expect(servicio.consultarDisponibilidadSala({ ...cambio, idProgramacion: SESION })).resolves.toMatchObject({
+      disponible: false, motivo: 'EVALUACION_ORAL_INICIADA', mensaje: expect.stringMatching(/evaluación oral/),
+    });
+  });
+
   it('comprueba el cupo al reprogramar y excluye la propia sustentación', async () => {
     const { servicio, llamada } = preparar([], false, undefined, true);
     await expect(servicio.actualizar(SESION, { ...cambio, motivo: 'Cambio' }, 'actor'))
@@ -145,9 +153,11 @@ describe('reprogramación', () => {
 
   it('solo bloquea por orales iniciadas de los participantes de esa sesión', async () => {
     const { servicio, llamada } = preparar([], true);
-    await expect(servicio.actualizar(SESION, { ...cambio, motivo: 'Cambio' }, 'actor')).rejects.toThrow('evaluación oral');
+    await expect(servicio.actualizar(SESION, { ...cambio, motivo: 'Cambio' }, 'actor')).rejects.toMatchObject({
+      response: { details: [expect.stringMatching(/evaluación oral/)] },
+    });
     const [sql, parametros] = llamada('AS "iniciada"')!;
-    expect(sql).toContain('pe.programacion_sustentacion_id = $2');
-    expect(parametros).toEqual(['p1', SESION]);
+    expect(sql).toContain('pe.programacion_sustentacion_id = sesion.id');
+    expect(parametros).toEqual([SESION]);
   });
 });
