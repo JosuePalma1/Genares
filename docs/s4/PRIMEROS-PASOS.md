@@ -31,7 +31,7 @@ En pgAdmin, conectado como el usuario `postgres`:
 
 1. Crea una base vacía llamada `genares_integrado_dev`.
 2. Ejecuta estos archivos de `docs/s4/base-datos-dev/`, en este orden:
-   1. `instalacion_inicial_dev.sql`: crea las tablas. Ejecútalo con `psql` como explica el [README de esa carpeta](base-datos-dev/README.md).
+   1. `instalacion_inicial_dev.sql`: crea las tablas e incluye los campos de encabezado, subtítulo, título del banner y etiqueta de parte de las rúbricas. Ejecútalo con `psql` como explica el [README de esa carpeta](base-datos-dev/README.md).
    2. `001_catalogos_y_personas_dev.sql`
    3. `002_integracion_s2_s3_s4_dev.sql`
    4. `003_escenarios_evaluaciones_cronograma_dev.sql`
@@ -51,7 +51,10 @@ En pgAdmin, conectado como el usuario `postgres`:
    8. `s4-indices-rendimiento.sql`: recomendado, hace más rápidas las consultas.
    9. `verificar-retencion-visibilidad-auditoria.sql`: solo comprueba que todo quedó bien; no cambia nada.
 
-**Si tu base ya estaba creada,** ejecuta una vez `s4-escalas-calificacion.sql` antes de arrancar esta versión del backend. Sin él, el backend falla porque busca la columna `escala_final`.
+**Si tu base ya estaba creada,** aplica los scripts que le falten antes de arrancar esta versión del backend:
+
+- [`s4-escalas-calificacion.sql`](../../backend/fixtures/s4-escalas-calificacion.sql) añade la escala final y convierte el umbral a porcentaje.
+- [`s4-presentacion-rubricas.sql`](../../backend/fixtures/s4-presentacion-rubricas.sql) añade los textos configurables a las versiones y etapas existentes. Ejecútalo como propietario del esquema S4. En una instalación desde cero con el SQL actualizado, esos campos ya vienen incluidos.
 
 **La rúbrica vigente ya viene cargada:** `002` crea la rúbrica oficial de Proyecto Integrador (versión V1: A–C en la parte escrita y D–E en la oral, 5 + 5 puntos) y la deja vigente.
 

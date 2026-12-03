@@ -22,6 +22,8 @@ export function crearEstructuraEditorDesdeVersion(version) {
     codigo: etapa.codigo,
     nombre: etapa.nombre,
     alcance: etapa.alcance,
+    ...(etapa.tituloPresentacion == null ? {} : { tituloPresentacion: etapa.tituloPresentacion }),
+    ...(etapa.etiquetaParte == null ? {} : { etiquetaParte: etapa.etiquetaParte }),
     ...(etapa.descripcion == null ? {} : { descripcion: etapa.descripcion }),
     // Esquema de calificación de la versión base: cuánto vale la parte y, si lo tiene, su peso.
     valor: centesimasCanonicas(etapa.maximoDecimal ?? ''),
@@ -49,6 +51,8 @@ function estructuraComparable(etapas) {
     nombre: etapa.nombre,
     alcance: etapa.alcance,
     descripcion: etapa.descripcion ?? null,
+    tituloPresentacion: etapa.tituloPresentacion?.trim() || null,
+    etiquetaParte: etapa.etiquetaParte ?? null,
     porcentaje: centesimasCanonicas(etapa.porcentaje ?? ''),
     categorias: etapa.categorias.map((categoria) => ({
       codigo: categoria.codigo,
@@ -86,6 +90,8 @@ export function prepararClonVersionRubrica(version) {
       nombre: version.titulo,
       version: '',
       escalaFinal: version.escalaFinal ?? 10,
+      ...(version.encabezadoInstitucional == null ? {} : { encabezadoInstitucional: version.encabezadoInstitucional }),
+      ...(version.subtituloModalidad == null ? {} : { subtituloModalidad: version.subtituloModalidad }),
       esquema: { modo: esquemaDeVersion(version) },
       etapas: crearEstructuraEditorDesdeVersion(version),
     },

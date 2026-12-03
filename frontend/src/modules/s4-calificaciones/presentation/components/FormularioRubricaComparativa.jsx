@@ -90,7 +90,7 @@ export function FormularioRubricaComparativa({
                                 type="number"
                                 min="0"
                                 max={indicador.maximo}
-                                step={etapaId === 'ORAL' ? '0.01' : 'any'}
+                                step="0.01"
                                 inputMode="decimal"
                                 value={valor}
                                 readOnly={bloqueado}

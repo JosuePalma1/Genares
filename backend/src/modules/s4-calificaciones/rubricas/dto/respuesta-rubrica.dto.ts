@@ -26,6 +26,8 @@ export interface PeriodoRubricaDto {
 }
 
 export interface VersionRubricaResumenDto {
+  encabezadoInstitucional?: string | null;
+  subtituloModalidad?: string | null;
   escalaFinal: number;
   id: string;
   version: string;
@@ -66,6 +68,8 @@ export interface CategoriaRubricaDto {
 }
 
 export interface EtapaRubricaDto {
+  tituloPresentacion?: string | null;
+  etiquetaParte?: string | null;
   id: string;
   tipo: EtapaEvaluacion;
   alcance: AlcanceEtapaRubrica;

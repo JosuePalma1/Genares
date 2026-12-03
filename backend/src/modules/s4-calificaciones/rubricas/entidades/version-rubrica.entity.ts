@@ -40,6 +40,13 @@ export class VersionRubrica {
   @Column({ name: 'escala_final', type: 'smallint', default: 10 })
   escalaFinal!: number;
 
+  @Column({ name: 'encabezado_institucional', type: 'text', nullable: true })
+  encabezadoInstitucional?: string | null;
+
+  @Column({ name: 'subtitulo_modalidad', type: 'text', nullable: true })
+  subtituloModalidad?: string | null;
+
+
   @Column({
     type: 'enum',
     enum: EstadoVersionRubrica,

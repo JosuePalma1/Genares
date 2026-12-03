@@ -80,6 +80,12 @@ export class CategoriaRubricaCompletaDto {
 }
 
 export class EtapaRubricaCompletaDto {
+  @IsOptional() @IsString() @MaxLength(220)
+  tituloPresentacion?: string | null;
+
+  @IsOptional() @IsString() @MaxLength(80)
+  etiquetaParte?: string | null;
+
   @Transform(({ value }) => typeof value === 'string' ? value.trim() : value)
   @IsString()
   @MinLength(1)
@@ -150,6 +156,12 @@ export class AsociacionCarreraRubricaDto {
 }
 
 export class CrearRubricaCompletaDto {
+  @IsOptional() @IsString() @MaxLength(240)
+  encabezadoInstitucional?: string | null;
+
+  @IsOptional() @IsString() @MaxLength(220)
+  subtituloModalidad?: string | null;
+
   @ValidateIf((_dto, valor) => valor !== undefined)
   @IsIn([10, 20, 100])
   escalaFinal?: number;
@@ -191,6 +203,12 @@ export class CrearRubricaCompletaDto {
 }
 
 export class CrearVersionRubricaCompletaDto {
+  @IsOptional() @IsString() @MaxLength(240)
+  encabezadoInstitucional?: string | null;
+
+  @IsOptional() @IsString() @MaxLength(220)
+  subtituloModalidad?: string | null;
+
   @ValidateIf((_dto, valor) => valor !== undefined)
   @IsIn([10, 20, 100])
   escalaFinal?: number;

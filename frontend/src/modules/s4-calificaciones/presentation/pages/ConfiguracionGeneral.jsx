@@ -3,6 +3,7 @@ import VistaPreviaFlujo from '../components/VistaPreviaFlujo';
 import PoliticaConvocatorias from '../components/PoliticaConvocatorias';
 import NumeracionActas from '../components/NumeracionActas';
 import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { getJsonApi, postJsonApi, putJsonApi } from '../services/clienteHttp';
 import { EncabezadoPagina } from '../components/interfaz';
 import { DialogoGenares } from '../components/dialogos';
@@ -248,6 +249,12 @@ export default function ConfiguracionGeneral() {
       {config?.carrerasActas && <NumeracionActas carreras={config.carrerasActas} periodos={config.periodos} />}
       {config?.puedePublicar && <Umbral />}
       {config?.puedePublicar && <PoliticaConvocatorias />}
+      {config && <section className="card" aria-labelledby="config-presentacion-rubricas">
+        <h2 id="config-presentacion-rubricas">Presentación de las evaluaciones</h2>
+        <p>Los textos se editan en cada versión de rúbrica. Los trabajos conservan la versión que tienen asignada.</p>
+        <p>Por ejemplo, una etapa puede mostrar <strong>Revisión proyecto escrito</strong> en el banner y <strong>Parte I</strong> debajo del encabezado institucional. En la oral puedes usar <strong>Sustentación del proyecto</strong> y <strong>Parte II</strong>.</p>
+        <Link className="button button-outline" to="/rubricas">Abrir rúbricas</Link>
+      </section>}
       {config?.puedeCambiarRoles && <PermisosRoles />}
       {config && (
         <form className="card" onSubmit={publicar}>

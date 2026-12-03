@@ -190,7 +190,12 @@ describe('contratos HTTP de preparación de escritura', () => {
       periodoId: ids.periodo,
       nombre: 'Rúbrica académica',
       version: '1.0',
-      etapas: [etapa('E1', 'TRABAJO_COMPARTIDO'), etapa('E2', 'ESTUDIANTE_INDIVIDUAL')],
+      encabezadoInstitucional: 'Rúbrica institucional',
+      subtituloModalidad: 'Proyecto integrador',
+      etapas: [
+        { ...etapa('E1', 'TRABAJO_COMPARTIDO'), tituloPresentacion: 'Revisión proyecto escrito', etiquetaParte: '' },
+        { ...etapa('E2', 'ESTUDIANTE_INDIVIDUAL'), tituloPresentacion: 'Sustentación del proyecto', etiquetaParte: 'Parte II' },
+      ],
       carreras: [{ carreraId: ids.rubrica, revision: 4, vigente: true, vigenciaEsperada: { versionId: null } }],
     }, { solicitarJson });
     expect(solicitarJson).toHaveBeenCalledTimes(1);
@@ -198,9 +203,11 @@ describe('contratos HTTP de preparación de escritura', () => {
       modalidadId: ids.modalidad,
       periodoId: ids.periodo,
       nombre: 'Rúbrica académica',
+      encabezadoInstitucional: 'Rúbrica institucional',
+      subtituloModalidad: 'Proyecto integrador',
       etapas: expect.arrayContaining([
-        expect.objectContaining({ alcance: 'TRABAJO_COMPARTIDO' }),
-        expect.objectContaining({ alcance: 'ESTUDIANTE_INDIVIDUAL' }),
+        expect.objectContaining({ alcance: 'TRABAJO_COMPARTIDO', tituloPresentacion: 'Revisión proyecto escrito', etiquetaParte: '' }),
+        expect.objectContaining({ alcance: 'ESTUDIANTE_INDIVIDUAL', tituloPresentacion: 'Sustentación del proyecto', etiquetaParte: 'Parte II' }),
       ]),
       carreras: [{ carreraId: ids.rubrica, revision: 4, vigente: true, vigenciaEsperada: { versionId: null } }],
     }));

@@ -1,11 +1,38 @@
 .evaluaciones-mer-page{max-width:1180px;margin:0 auto;padding-bottom:52px}
 .evaluaciones-mer-page .card{padding:22px;margin:18px 0}
-.em-ficha{display:flex;justify-content:space-between;align-items:flex-start;gap:22px}
-.em-ficha h2{font-size:1.35rem;margin:8px 0}
-.em-ficha dl{display:grid;grid-template-columns:repeat(2,minmax(100px,1fr));gap:12px;min-width:min(420px,100%);margin:0}
-.em-ficha dl div{border:1px solid var(--border,#e2e8f0);padding:10px;border-radius:8px}
-.em-ficha dt{font-size:.78rem;color:var(--text-muted,#64748b)}
-.em-ficha dd{margin:4px 0 0;font-weight:700}
+.em-cabecera-sticky{
+  position:sticky;top:var(--header-height,0px);z-index:6;
+  padding-block:.35rem;background:var(--surface,#fff);
+}
+.em-cabecera-independiente{top:0;isolation:isolate}
+.em-cabecera-independiente .page-header{
+  align-items:center;flex-flow:row wrap;gap:.35rem .85rem;margin:0;
+}
+.em-cabecera-independiente .page-header-copy{flex:1 1 15rem;overflow-wrap:anywhere}
+.em-cabecera-independiente .page-header h1{
+  margin:0;font-size:clamp(1.15rem,2vw,1.55rem);line-height:1.2;
+}
+.em-cabecera-independiente .page-header-copy > p{margin:.2rem 0 0;line-height:1.3}
+.em-cabecera-detalle-etapa{
+  display:inline-block;margin-inline-start:.65em;
+  font-size:var(--text-xs,.8rem);font-weight:700;color:var(--color-secondary,#096d65);
+  vertical-align:middle;
+}
+.em-encabezado-institucional{
+  display:grid;gap:.15rem;margin:1rem 0;text-align:center;overflow-wrap:anywhere;
+}
+.em-encabezado-institucional span{font-size:.88rem;color:var(--text-muted,#526273)}
+.em-cabecera-independiente .page-header-side{align-self:center;min-width:0;max-width:100%}
+.em-cabecera-independiente::before{
+  content:"";position:absolute;inset:0;z-index:-1;
+  box-shadow:0 0 0 100vmax var(--surface,#fff);
+  clip-path:inset(0 -100vmax);
+  pointer-events:none;
+}
+.evaluaciones-mer-page:has(> .boton-subir-inicio) .em-barra-escrita,
+.evaluaciones-mer-page:has(> .boton-subir-inicio) .em-revision{
+  padding-inline-end:6.5rem;
+}
 .em-seccion h2{display:flex;align-items:center;gap:9px;font-size:1.13rem;margin:0 0 15px}
 .em-etapa{border:1px solid var(--border,#e2e8f0);border-radius:10px;padding:15px;margin-bottom:12px}
 .em-etapa>strong{display:block;margin-bottom:10px}
@@ -14,9 +41,8 @@
 .em-categoria ul{margin:7px 0 0;padding-left:20px}
 .em-categoria li{padding:3px 0}
 .em-categoria li small{color:var(--text-muted,#64748b);margin-left:7px}
-.em-lista{display:grid;gap:9px}
-.em-fila{display:flex;align-items:center;gap:12px;flex-wrap:wrap;justify-content:space-between;padding:11px 13px;border:1px solid var(--border,#e2e8f0);border-radius:8px}
-.em-fila>span:last-child{color:var(--text-muted,#64748b)}
+.em-evaluador-actual{margin:0;font-size:1rem;overflow-wrap:anywhere}
+.em-evaluador-actual strong{font-size:1.13rem}
 .em-ayuda{font-size:.88rem;color:var(--text-muted,#64748b);line-height:1.5}
 .em-selectores{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:15px;margin:15px 0 20px}
 .em-campo-categoria{border:1px solid var(--border,#e2e8f0);border-radius:10px;padding:18px;margin:0 0 16px;min-width:0}
@@ -32,6 +58,16 @@
 .em-contexto-escrito h2{margin-bottom:.25rem;overflow-wrap:anywhere}
 .em-contexto-escrito h2 svg{flex:none}
 .em-contexto-escrito p{margin:0;color:var(--text-muted,#526273);font-size:.9rem}
+.em-tarjeta-contexto{
+  display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);
+  align-items:center;gap:.8rem 1.25rem;
+  padding:1rem;margin-bottom:1rem;border:1px solid var(--border,#d5dfe8);
+  border-radius:.75rem;overflow-wrap:anywhere;
+}
+.em-tarjeta-contexto .em-selectores{grid-template-columns:minmax(0,1fr);gap:.6rem;margin:0;min-width:0}
+.em-tarjeta-contexto .em-selectores .select{width:100%;min-width:0}
+.em-contexto-etapa{grid-column:1/-1;border-top:1px solid var(--border,#d5dfe8);padding-top:.7rem}
+@media(max-width:700px){.em-tarjeta-contexto{grid-template-columns:minmax(0,1fr)}}
 .em-escrita .em-controles-evaluacion{display:contents}
 .evaluaciones-mer-page .em-escrita .em-rubrica-formulario .rubrica-live-summary{position:static;box-shadow:none}
 .em-barra-escrita{
@@ -43,10 +79,27 @@
 .em-barra-estado :is(span,p){color:var(--text-muted,#526273);font-size:.83rem}
 .em-barra-estado p{margin:.1rem 0 0}
 .em-escrita :is(input,textarea,select){scroll-margin-bottom:10rem}
+.em-escrita .rubrica-formulario .criterion-note .textarea{
+  field-sizing:content;width:100%;min-height:5rem;max-height:none;resize:vertical;
+}
+.em-escrita .calificacion-control:has(> .calificacion-max-button){
+  display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;
+}
+.em-escrita .calificacion-control > label,
+.em-escrita .calificacion-control > .calificacion-error{grid-column:1/-1}
+.em-escrita .calificacion-control > .calificacion-input-wrap{grid-column:1;grid-row:2;min-width:0}
+.em-escrita .calificacion-control > .calificacion-max-button{grid-column:2;grid-row:2}
 .em-error{padding:12px;border-radius:8px;border:1px solid #fca5a5;color:#991b1b;background:#fef2f2}
+.em-conflicto-comparacion{max-height:45vh;overflow:auto;text-align:start}
+.em-conflicto-comparacion table{width:100%;table-layout:fixed;border-collapse:collapse;font-size:.9rem}
+.em-conflicto-comparacion :is(th,td){
+  padding:.55rem;vertical-align:top;white-space:pre-wrap;overflow-wrap:anywhere;
+  border:1px solid var(--border,#d5dfe8);
+}
+.em-conflicto-comparacion thead{background:#eff5fa}
 .em-exito{padding:12px;border-radius:8px;border:1px solid #86efac;color:#166534;background:#f0fdf4}
 .em-volver{margin:24px 0}
-@media(max-width:850px){.em-ficha{flex-direction:column}.em-selectores{grid-template-columns:1fr}.em-indicador{grid-template-columns:1fr}.em-ficha dl{min-width:0;width:100%}}
+@media(max-width:850px){.em-selectores{grid-template-columns:1fr}.em-indicador{grid-template-columns:1fr}}
 
 /* Etapa 4: el mismo formulario institucional de Genares sobre las etapas del MER. */
 .evaluaciones-mer-page .em-rubrica-formulario{min-width:0}
@@ -140,23 +193,6 @@
   .rueda-valor { transition: transform 110ms ease-out; }
 }
 
-.em-opciones {
-  align-self: start;
-  max-width: min(22rem, 100%);
-}
-.em-opciones > summary {
-  cursor: pointer;
-  color: #174861;
-  font-weight: 650;
-  padding: .65rem .5rem;
-}
-.em-opciones > a,
-.em-opciones > button {
-  display: flex;
-  align-items: center;
-  min-height: 44px;
-  padding: .4rem .5rem;
-}
 .em-revision {
   position: sticky;
   bottom: env(safe-area-inset-bottom, 0px);
