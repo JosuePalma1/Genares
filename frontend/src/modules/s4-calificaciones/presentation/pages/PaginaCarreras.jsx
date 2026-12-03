@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Pencil, Plus, RefreshCw } from 'lucide-react';
 import { DialogoGenares as Swal } from '../components/dialogos';
-import { AlertaInstitucional, EncabezadoPagina, InsigniaEstado } from '../components/interfaz';
+import { AlertaInstitucional, InsigniaEstado } from '../components/interfaz';
 import { ModalFormularioCatalogo } from '../components/ModalFormularioCatalogo';
 import { TablaCatalogo } from '../components/TablaCatalogo';
 import { FUENTE_RUBRICAS } from '../../infrastructure/config/rubricas';
@@ -234,16 +234,13 @@ export default function PaginaCarreras() {
   }
 
   return <div className="modalidades-page carreras-page">
-    <EncabezadoPagina eyebrow="Rúbricas" title="Carreras"
-      description="Consulte y administre las carreras académicas registradas."
-      breadcrumbs={[{ etiqueta: 'Inicio', to: '/dashboard' }, { etiqueta: 'Rúbricas', to: '/rubricas' }, { etiqueta: 'Carreras' }]}
-      actions={esApi ? <>
+    {esApi && <section className="card modalidades-catalog" aria-labelledby="carreras-titulo">
+      <header className="modalidades-catalog-header"><div><span className="section-kicker">Catálogo institucional</span><h2 id="carreras-titulo">Carreras registradas</h2></div>
+        {esApi && <div className="modalidades-catalog-actions">
         <button className="button button-outline" type="button" onClick={() => recargar()} disabled={cargando}><RefreshCw size={16} aria-hidden="true" /> Actualizar</button>
         {puedeAdministrar && <button className="button button-primary" type="button" onClick={abrirNuevo}><Plus size={18} aria-hidden="true" /> Nueva carrera</button>}
-      </> : null} />
-
-    {esApi && <section className="card modalidades-catalog" aria-labelledby="carreras-titulo">
-      <header className="modalidades-catalog-header"><div><span className="section-kicker">Catálogo institucional</span><h2 id="carreras-titulo">Carreras registradas</h2></div></header>
+        </div>}
+      </header>
       <TablaCatalogo
         caption="Carreras registradas"
         registros={carreras}

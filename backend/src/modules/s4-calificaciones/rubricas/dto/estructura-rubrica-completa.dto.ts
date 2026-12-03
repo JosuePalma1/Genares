@@ -155,6 +155,56 @@ export class AsociacionCarreraRubricaDto {
   vigenciaEsperada!: VigenciaEsperadaRubricaDto;
 }
 
+class IndicadorVistaPreviaRubricaDto {
+  @IsString()
+  descripcion!: string;
+
+  @IsString()
+  @Matches(/^(?:0|[1-9]\d{0,2})(?:\.\d{1,2})?$|^$/)
+  valor!: string;
+}
+
+class CategoriaVistaPreviaRubricaDto {
+  @IsString()
+  @MaxLength(240)
+  nombre!: string;
+
+  @IsArray()
+  @ValidateNested({ each: true })
+  @Type(() => IndicadorVistaPreviaRubricaDto)
+  indicadores!: IndicadorVistaPreviaRubricaDto[];
+}
+
+class EtapaVistaPreviaRubricaDto {
+  @IsString()
+  @MaxLength(220)
+  nombre!: string;
+
+  @IsOptional()
+  @IsString()
+  @Matches(decimalRegex)
+  porcentaje?: string;
+
+  @IsArray()
+  @ValidateNested({ each: true })
+  @Type(() => CategoriaVistaPreviaRubricaDto)
+  categorias!: CategoriaVistaPreviaRubricaDto[];
+}
+
+export class VistaPreviaRubricaDto {
+  @IsString()
+  @MaxLength(220)
+  modalidad!: string;
+
+  @IsIn([10, 20, 100])
+  escalaFinal!: number;
+
+  @IsArray()
+  @ValidateNested({ each: true })
+  @Type(() => EtapaVistaPreviaRubricaDto)
+  etapas!: EtapaVistaPreviaRubricaDto[];
+}
+
 export class CrearRubricaCompletaDto {
   @IsOptional() @IsString() @MaxLength(240)
   encabezadoInstitucional?: string | null;

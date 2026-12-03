@@ -4,7 +4,7 @@ import {
   ArrowRight, BookOpenCheck, CalendarClock, Check, CheckCircle2, ChevronDown, FileClock, FileSearch, GraduationCap,
   RefreshCw, UserRound, UsersRound,
 } from 'lucide-react';
-import { AlertaInstitucional, BotonVolver, EncabezadoPagina, EnlaceConsulta, EstadoVacio, etiquetaAlcanceEtapa, InsigniaEstado } from '../components/interfaz';
+import { AlertaInstitucional, BotonVolver, EncabezadoPagina, EnlaceConsulta, EstadoVacio, InsigniaEstado } from '../components/interfaz';
 import { codigoVisibleTrabajo, estadoAcademicoLegible, referenciaTrabajo } from '../../domain/etiquetasAcademicas';
 import { etiquetaEstadoResultado } from '../../domain/seguimientoAcademico';
 import { origenConsultaValido } from '../../domain/navegacionRetorno';
@@ -835,7 +835,7 @@ export function PaginaDetalleTrabajoApi() {
           <header><div><span className="section-kicker">Consulta desde Evaluaciones</span><h2 id="trabajo-api-evaluaciones">Etapas y resultados</h2></div><BookOpenCheck size={22} aria-hidden="true" /></header>
           <p className="trabajo-api-description">Los estados, pendientes y calificaciones corresponden a las evaluaciones registradas.</p>
           {(consultaEvaluaciones.consolidacion.estudiantes[0]?.etapas ?? []).map((etapa) => (
-            <div className="trabajo-api-stage" key={etapa.id}><strong>{etapa.orden}. {etapa.nombre}</strong><span>{etiquetaAlcanceEtapa(etapa.alcance)} · {estadoAcademicoLegible(etapa.estado)}</span></div>
+            <div className="trabajo-api-stage" key={etapa.id}><strong>{etapa.orden}. {nombreEtapaResultado(etapa)}</strong><span>{estadoAcademicoLegible(etapa.estado)}</span></div>
           ))}
         </section>
       )}
@@ -890,6 +890,12 @@ function TarjetasMiembrosConfirmados({ miembros, consultaEvaluaciones }) {
   );
 }
 
+function nombreEtapaResultado(etapa) {
+  if (etapa.tipo === 'ESCRITA') return 'Escrita';
+  if (etapa.tipo === 'ORAL') return 'Oral';
+  return etapa.nombre;
+}
+
 function ModalResultadoTrabajo({ trabajo, resultado, alCerrar }) {
   const notaFinal = resultado.resultadoFinal;
   const miembros = new Map(trabajo.miembrosTribunal.map((miembro) => [miembro.idMiembroTribunal, nombre(miembro)]));
@@ -909,17 +915,22 @@ function ModalResultadoTrabajo({ trabajo, resultado, alCerrar }) {
             {resultado.etapas.map((etapa) => (
               <li key={etapa.id}>
                 <div className="trabajo-resultado-etapa">
-                  <div><strong>{etapa.nombre}</strong><small>{estadoAcademicoLegible(etapa.estado)}</small></div>
-                  <span>{etapa.promedioEtapa?.presentado != null ? `${etapa.promedioEtapa.presentado} / ${etapa.calificacionMaxima}` : 'Sin promedio'}</span>
+                  <div><strong>{nombreEtapaResultado(etapa)}</strong><small>{estadoAcademicoLegible(etapa.estado)}{etapa.porcentaje != null ? ` · Peso ${Number(etapa.porcentaje)} %` : ''}</small></div>
+                  <span>{etapa.promedioEtapa?.presentado != null ? `Promedio ${etapa.promedioEtapa.presentado} / ${etapa.calificacionMaxima}` : 'Sin promedio'}</span>
                 </div>
-                {etapa.evaluadoresPendientes.length > 0 && (
-                  <div className="trabajo-resultado-pendientes">
-                    <span>Evaluadores pendientes</span>
-                    <ul>{etapa.evaluadoresPendientes.map(({ idMiembroTribunal, posicion, causa }) => (
-                      <li key={idMiembroTribunal}>{miembros.get(idMiembroTribunal) ?? `Evaluador ${posicion}`} · {estadoAcademicoLegible(causa)}</li>
-                    ))}</ul>
-                  </div>
-                )}
+                <dl className="trabajo-resultado-tribunal">
+                  {(etapa.evaluadoresEsperados?.length ? etapa.evaluadoresEsperados : trabajo.miembrosTribunal).map((miembro) => {
+                    const id = miembro.idMiembroTribunal;
+                    const evaluacion = etapa.evaluaciones.find((registro) => registro.idMiembroTribunal === id);
+                    const nota = evaluacion?.calificacionUtilizada;
+                    return <div key={id}>
+                      <dt>{nombre(miembro) || miembros.get(id) || `Evaluador ${miembro.posicion}`}</dt>
+                      <dd>{nota != null ? `${nota} / ${etapa.calificacionMaxima}`
+                        : evaluacion?.estado === 'BORRADOR' ? 'Borrador · pendiente de confirmar'
+                        : evaluacion?.estado === 'CERRADA' ? 'Sin nota disponible' : 'Sin evaluación registrada'}</dd>
+                    </div>;
+                  })}
+                </dl>
               </li>
             ))}
           </ul>

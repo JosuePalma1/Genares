@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowDown, ArrowDownUp, ArrowUp, Eye, FileText, History, Plus } from 'lucide-react';
-import { AlertaInstitucional, EncabezadoPagina, EstadoVacio, InsigniaEstadoRegistro } from '../components/interfaz';
+import { ArrowDown, ArrowDownUp, ArrowUp, FileText, History, Plus } from 'lucide-react';
+import { AlertaInstitucional, EncabezadoPagina, EstadoVacio } from '../components/interfaz';
 import { ModalVersionesRubrica } from '../components/ModalVersionesRubrica';
 import { BotonPdf } from '../components/BotonPdf';
 import { obtenerPdfVersionRubrica } from '../services/documentosApi';
@@ -11,7 +11,7 @@ import { usarRubricasLectura } from '../hooks/usarRubricasLectura';
 import './rubricasCatalogo.css';
 
 const COLUMNAS_ORDENABLES = [
-  { clave: 'modalidad', etiqueta: 'Modalidad' },
+  { clave: 'nombreRubrica', etiqueta: 'Rúbrica / modalidad' },
   { clave: 'carrera', etiqueta: 'Carrera' },
   { clave: 'periodo', etiqueta: 'Período' },
   { clave: 'version', etiqueta: 'Versión' },
@@ -34,7 +34,7 @@ export default function PaginaRubricas() {
   const [filtros, setFiltros] = useState({
     busqueda: '', carreraId: 'TODAS', modalidadId: 'TODAS', periodoId: 'TODOS', vigencia: 'TODAS',
   });
-  const [orden, setOrden] = useState({ campo: 'modalidad', direccion: 'asc' });
+  const [orden, setOrden] = useState({ campo: 'nombreRubrica', direccion: 'asc' });
   const [referenciaHistorial, setReferenciaHistorial] = useState(null);
 
   const puedeAdministrar = esApi
@@ -93,10 +93,7 @@ export default function PaginaRubricas() {
   return (
     <div className="rubricas-catalogo-page">
       <EncabezadoPagina
-        eyebrow="Configuración académica"
         title="Rúbricas"
-        description="Consulte versiones por carrera, modalidad y período académico."
-        breadcrumbs={[{ etiqueta: 'Inicio', to: '/dashboard' }, { etiqueta: 'Rúbricas' }]}
         actions={puedeCrearEnApi && <Link className="button button-primary" to="/rubricas/nueva"><Plus size={18} aria-hidden="true" /> Nueva rúbrica</Link>}
       />
 
@@ -125,7 +122,7 @@ export default function PaginaRubricas() {
               type="search"
               value={filtros.busqueda}
               onChange={(evento) => actualizarFiltro('busqueda', evento.target.value)}
-              placeholder="Modalidad, carrera o versión"
+              placeholder="Rúbrica, modalidad, carrera o versión"
               autoComplete="off"
               disabled={lectura.cargando || Boolean(lectura.error)}
             />
@@ -214,21 +211,23 @@ export default function PaginaRubricas() {
                 </thead>
                 <tbody>
                   {ordenadas.map((fila) => <tr key={fila.id}>
-                    <td><strong>{fila.modalidad}</strong><small>{fila.nombreRubrica}</small><InsigniaEstadoRegistro estadoRegistro={fila.estadoRegistro} /></td>
+                    <td>
+                      <Link className="rubricas-nombre-enlace" to={'/rubricas/' + encodeURIComponent(fila.versionId)}>
+                        {fila.nombreRubrica || fila.modalidad}
+                      </Link>
+                      {fila.nombreRubrica && <small>{fila.modalidad}</small>}
+                    </td>
                     <td>{fila.carrera}<small>{fila.carreraCodigo}</small></td>
                     <td>{fila.periodo}</td>
                     <td>{fila.version}</td>
                     <td>{presentarVigencia(fila)}</td>
                     <td>
                       <div className="rubricas-tabla-acciones">
-                        <Link className="button button-outline" to={`/rubricas/${encodeURIComponent(fila.versionId)}`}>
-                          <Eye size={16} aria-hidden="true" /> Ver rúbrica
-                        </Link>
-                        {lectura.fuente === 'api' && <BotonPdf obtenerPdf={() => obtenerPdfVersionRubrica(fila.versionId)}>
-                          <FileText size={16} aria-hidden="true" /> Vista previa PDF
+                        {lectura.fuente === 'api' && <BotonPdf etiqueta="Vista previa PDF" obtenerPdf={() => obtenerPdfVersionRubrica(fila.versionId)}>
+                          <FileText size={16} aria-hidden="true" /> PDF
                         </BotonPdf>}
-                        <button className="button button-outline" type="button" onClick={() => abrirHistorial(fila)}>
-                          <History size={16} aria-hidden="true" /> Ver versiones
+                        <button className="button button-outline" type="button" aria-label="Ver versiones" onClick={() => abrirHistorial(fila)}>
+                          <History size={16} aria-hidden="true" /> Historial
                         </button>
                       </div>
                     </td>
