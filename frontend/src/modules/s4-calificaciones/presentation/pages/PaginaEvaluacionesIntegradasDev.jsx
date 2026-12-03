@@ -1,7 +1,7 @@
 import { BotonSubirPagina, usarDesplazamientoPagina } from '../components/DesplazamientoPagina';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { BookOpenCheck, CloudUpload, RefreshCw, ShieldAlert, UserRound } from 'lucide-react';
+import { CloudUpload, RefreshCw, ShieldAlert, UserRound } from 'lucide-react';
 import { AlertaInstitucional, BotonVolver, EncabezadoPagina, EstadoVacio } from '../components/interfaz';
 import { FormularioRubricaComparativa } from '../components/FormularioRubricaComparativa';
 import { FormularioRubrica } from '../components/FormularioRubrica';
@@ -40,7 +40,7 @@ export default function PaginaEvaluacionesIntegradasDev(props) {
     {...props} etapaInicial={etapaInicial} evaluadorInicial={evaluadorInicial} />;
 }
 
-function usarEvaluacionIndividual({ activo = true, asignacionId, tipo, etapa, indicadores, rubricaFormulario, datos, evaluador, evaluadorId, etapaId, idEstudiante, estudiante, estado, setRecarga, sinConexion, redDisponible, registrarResultado }) {
+function usarEvaluacionIndividual({ activo = true, soloConsulta, asignacionId, tipo, etapa, indicadores, rubricaFormulario, datos, evaluador, evaluadorId, etapaId, idEstudiante, estudiante, estado, setRecarga, sinConexion, redDisponible, registrarResultado }) {
   const [notas, setNotas] = useState({});
   const [revision, setRevision] = useState(0);
   const [cambiado, setCambiado] = useState(false);
@@ -74,7 +74,7 @@ function usarEvaluacionIndividual({ activo = true, asignacionId, tipo, etapa, in
   ));
   const bloqueadoSinSesion = etapa?.kind === 'ORAL' && !!estudiante && !datos?.oralSinSesion
     && !datos?.estudiantesConSesion?.includes(estudiante.id);
-  const editable = !bloqueadoSinSesion && !!datos?.puedeGuardarBorradores && !cerrado && !!claveRespaldo && !seleccionNoDisponible;
+  const editable = !soloConsulta && !bloqueadoSinSesion && !!datos?.puedeGuardarBorradores && !cerrado && !!claveRespaldo && !seleccionNoDisponible;
   const completo = indicadores.length > 0 && indicadores.every(({ id }) => {
     const valor = notas[id]?.score;
     return valor != null && String(valor).trim() !== '';
@@ -303,11 +303,11 @@ function usarEvaluacionIndividual({ activo = true, asignacionId, tipo, etapa, in
   guardarRef.current = guardar;
   const sincronizacion = etiquetaSincronizacion({ estadoLocal, guardadoServidor, revision, sinConexion });
 
-  return { evaluacion, revision, editable, bloqueadoSinSesion, guardando, estadoLocal, cambiado, completo, cerrado, avisoRespaldo, aviso, sincronizacion, revisionBaseLocal, descartarCambios, guardar, recuperarEdicion, seleccionNoDisponible, calificaciones, observaciones, cambiarNota, contextoCargado, claveRespaldo, confirmarCambio, estudiante };
+  return { evaluacion, editable, bloqueadoSinSesion, guardando, estadoLocal, cambiado, completo, cerrado, avisoRespaldo, aviso, sincronizacion, guardar, recuperarEdicion, seleccionNoDisponible, calificaciones, observaciones, cambiarNota, contextoCargado, claveRespaldo, confirmarCambio, estudiante };
 }
 
-function AccionesEvaluacion({ modelo, etiqueta, cierreSecundario, indicadores, subtotalEscrito, redDisponible, datos, sinConexion, estado, evaluador }) {
-  const { evaluacion, revision, editable, guardando, estadoLocal, cambiado, completo, cerrado, avisoRespaldo, aviso, sincronizacion, guardar, seleccionNoDisponible } = modelo;
+function AccionesEvaluacion({ modelo, etiqueta, cierreSecundario, indicadores, subtotalEscrito, redDisponible, datos, sinConexion, estado }) {
+  const { editable, guardando, estadoLocal, cambiado, completo, cerrado, avisoRespaldo, aviso, sincronizacion, guardar, seleccionNoDisponible } = modelo;
   const estadoGuardado = guardando ? 'Sincronizando con el servidor…' : sincronizacion.texto;
   const hayCambiosPendientes = Boolean(cambiado || estadoLocal);
   async function guardarDesdeBoton() {
@@ -327,7 +327,7 @@ function AccionesEvaluacion({ modelo, etiqueta, cierreSecundario, indicadores, s
                 <div><strong>{subtotalEscrito}</strong><span>{indicadores.filter(({ id }) => modelo.calificaciones[id] != null && modelo.calificaciones[id] !== '').length} de {indicadores.length} indicadores</span></div>
                 <p role="status">{cerrado ? 'Evaluación cerrada' : estadoGuardado}</p>
                 {datos.puedeCerrarEvaluaciones && !cerrado && !completo && <p>Completa los indicadores para cerrar.</p>}
-              </div> : <span>Estado: <strong>{evaluacion?.estado ?? 'Sin borrador'}</strong> · Revisión {revision}</span>}
+              </div> : <span role="status">{cerrado ? 'Nota confirmada' : estadoGuardado}</span>}
               <div className="em-botones">
                 {estadoLocal === ESTADO_LOCAL.CONFLICTO && <button className="button button-outline" type="button"
                   disabled={sinConexion} onClick={() => void modelo.recuperarEdicion()}>Revisar conflicto</button>}
@@ -339,14 +339,10 @@ function AccionesEvaluacion({ modelo, etiqueta, cierreSecundario, indicadores, s
                 </button>}
               </div>
             </div>
-            {cerrado && evaluacion.cerradaEn && <p className="em-ayuda">
-              Cierre de {evaluador.nombre} · {new Date(evaluacion.cerradaEn).toLocaleString('es-CO')}
-            </p>}
             {!subtotalEscrito && datos.puedeCerrarEvaluaciones && !cerrado && !completo && <p className="em-ayuda">
               Completa todos los indicadores para cerrar.
             </p>}
             {!datos.puedeGuardarBorradores && <p className="em-ayuda"><ShieldAlert size={16}/> Para guardar, activa la identidad técnica local únicamente en tu base de desarrollo.</p>}
-            {!subtotalEscrito && <p className="em-pendiente" role="status">{estadoGuardado}</p>}
             {editable && (sinConexion || estado.desdeCopia) && <p>Conéctate para enviar el cierre definitivo de la evaluación.</p>}
             {seleccionNoDisponible && <p role="alert">El borrador seleccionado requiere una etapa, estudiante o evaluador que no está disponible con esta cuenta.</p>}
             {estadoLocal === ESTADO_LOCAL.CONFLICTO && <AlertaInstitucional tono="warning" titulo="Conflicto de borradores">
@@ -363,6 +359,7 @@ function EvaluacionIntegrada({ tipo = 'ORAL', etapaInicial, evaluadorInicial }) 
   const navegar = useNavigate();
   const [parametros] = useSearchParams();
   const independiente = parametros.get('vista') === 'independiente';
+  const soloConsulta = parametros.get('modo') === 'consulta';
   const { mostrarSubir, desplazarHasta } = usarDesplazamientoPagina();
   const [estado, setEstado] = useState({ status: 'cargando', datos: null, error: null });
   const [recarga, setRecarga] = useState(0);
@@ -414,15 +411,18 @@ function EvaluacionIntegrada({ tipo = 'ORAL', etapaInicial, evaluadorInicial }) 
   const etapa = etapasEditables.find((e) => e.id === etapaId) ?? etapasEditables[0];
   const indicadores = useMemo(() => etapa?.categorias.flatMap((c) => c.indicadores) ?? [], [etapa]);
   const rubricaFormulario = useMemo(() => adaptarEtapaRubricaMer(etapa), [etapa]);
-  const bina = tipo === 'ORAL' && datos?.estudiantes.length === 2;
+  const esSustentacion = etapa?.kind === 'ORAL';
+  const bina = !soloConsulta && tipo === 'ORAL' && datos?.estudiantes.length === 2;
   const estudiante = bina ? datos.estudiantes[0] : datos?.estudiantes.find((e) => e.id === (estudianteId || idEstudiante)) ?? datos?.estudiantes[0];
+  const estudianteActivo = datos?.estudiantes.find(({ id }) => id === (estudianteId || idEstudiante))?.id ?? estudiante?.id;
   const evaluadoresEtapa = datos?.evaluadoresPorEtapa?.[etapa?.id] ?? datos?.evaluadores ?? [];
   const evaluador = evaluadoresEtapa.find((e) => e.id === evaluadorId) ?? evaluadoresEtapa[0];
   const etiqueta = tipo === 'ORAL' ? 'oral' : 'escrita';
-  const contexto = { asignacionId, tipo, etapa, indicadores, rubricaFormulario, datos, evaluador, evaluadorId, etapaId, idEstudiante, estado, setRecarga, sinConexion, redDisponible, registrarResultado };
+  const contexto = { asignacionId, tipo, etapa, indicadores, rubricaFormulario, datos, evaluador, evaluadorId, etapaId, idEstudiante, estado, setRecarga, sinConexion, redDisponible, registrarResultado, soloConsulta };
   const primero = usarEvaluacionIndividual({ ...contexto, estudiante });
   const segundo = usarEvaluacionIndividual({ ...contexto, activo: bina, estudiante: bina ? datos.estudiantes[1] : null });
   const modelos = bina ? [primero, segundo] : [primero];
+  const notasCerradas = Boolean(etapa && modelos.every((modelo) => modelo.cerrado));
   const porEstudiante = Object.fromEntries(modelos.map((m) => [m.estudiante?.id, m]));
   const confirmarCambio = () => modelos.every((m) => m.confirmarCambio());
   const salidaAutorizada = useRef(false);
@@ -468,7 +468,7 @@ function EvaluacionIntegrada({ tipo = 'ORAL', etapaInicial, evaluadorInicial }) 
       showCancelButton: true,
       focusCancel: true,
       confirmButtonText: puedeEnviar ? guardarYContinuar : continuar,
-      cancelButtonText: 'Seguir evaluando',
+      cancelButtonText: notasCerradas || soloConsulta ? 'Cancelar' : 'Seguir evaluando',
     });
     if (!respuesta.isConfirmed) return false;
     const porGuardar = puedeEnviar ? modelosActuales.current.filter((modelo) => modelo.cambiado || modelo.estadoLocal) : [];
@@ -491,7 +491,7 @@ function EvaluacionIntegrada({ tipo = 'ORAL', etapaInicial, evaluadorInicial }) 
 
   const tieneNota = (modelo, id) => modelo.calificaciones[id] != null && modelo.calificaciones[id] !== '';
   const estadoNota = (modelo) => {
-    if (modelo.cerrado) return 'Enviada';
+    if (modelo.cerrado) return 'Nota confirmada';
     if (modelo.bloqueadoSinSesion) return 'Sustentación sin programar';
     if (modelo.estadoLocal === ESTADO_LOCAL.CONFLICTO) return 'Requiere revisión';
     if (modelo.aviso?.tipo === 'error') return 'Envío pendiente';
@@ -503,8 +503,11 @@ function EvaluacionIntegrada({ tipo = 'ORAL', etapaInicial, evaluadorInicial }) 
     const control = bina
       ? document.getElementById(`comparativa-${modelo.estudiante.id}-${indicador.id}`)
       : formulario?.elements.namedItem(indicador.id);
-    control?.focus({ preventScroll: true });
-    control?.scrollIntoView({ block: 'center' });
+    if (bina) setEstudianteId(modelo.estudiante.id);
+    requestAnimationFrame(() => {
+      control?.focus({ preventScroll: true });
+      control?.scrollIntoView({ block: 'center' });
+    });
   }
 
   function abrirResumen(cierres, fallos = []) {
@@ -520,7 +523,7 @@ function EvaluacionIntegrada({ tipo = 'ORAL', etapaInicial, evaluadorInicial }) 
     const siguiente = porEstudiante[resumenCierre.siguienteId];
     setResumenCierre(null);
     if (siguiente?.editable && siguiente.estadoLocal !== ESTADO_LOCAL.CONFLICTO) {
-      requestAnimationFrame(() => enfocarIndicador(siguiente));
+      enfocarIndicador(siguiente);
     }
   }
 
@@ -572,12 +575,11 @@ function EvaluacionIntegrada({ tipo = 'ORAL', etapaInicial, evaluadorInicial }) 
       {detalleEtapa && <span className="em-cabecera-detalle-etapa">{detalleEtapa}</span>}
     </>}
       description={datos?.tema}
-      breadcrumbs={tipo === 'ORAL' ? [{ etiqueta: 'Trabajos', to: '/trabajos' }, { etiqueta: 'Expediente', to: `/trabajos/${asignacionId}` }, 'Rúbrica y evaluación'] : undefined}
       actions={<><BotonVolver respaldo="/mis-evaluaciones" cerrarPestana={independiente}
         antesDeVolver={() => confirmarSalida()}
         disabled={actualizando || modelos.some((modelo) => modelo.guardando)} />
         <button className="button button-outline" type="button"
-          disabled={actualizando || estado.status === 'cargando' || modelos.some((modelo) => modelo.guardando)} onClick={() => {
+          disabled={notasCerradas || actualizando || estado.status === 'cargando' || modelos.some((modelo) => modelo.guardando)} onClick={() => {
           if (!confirmarCambio()) return;
           actualizacionManual.current = asignacionId;
           setActualizando(true);
@@ -598,34 +600,49 @@ function EvaluacionIntegrada({ tipo = 'ORAL', etapaInicial, evaluadorInicial }) 
         {etiquetaParte && <span>{etiquetaParte}</span>}
       </div>
       <section className="card em-seccion">
-        <div className={tipo === 'ESCRITA' ? 'em-tarjeta-contexto' : undefined}>
-        {tipo === 'ESCRITA' ? <div className="em-contexto-escrito">
-          <h2><UserRound size={20}/> {datos.estudiantes.map(({ nombre }) => nombre).join(' / ') || 'Sin estudiantes registrados'}</h2>
-          {datos.estudiantes.length > 1 && <p>La calificación escrita se aplica a ambos estudiantes.</p>}
-        </div> : <h2><UserRound size={20}/> {etapa?.kind === 'PERSONALIZADA' ? etapa.nombre : `Evaluación ${etiqueta}`}</h2>}
+        <div className="em-tarjeta-contexto">
+        <div className="em-contexto-escrito">
+          <h2><UserRound size={20} aria-hidden="true" /> {(tipo === 'ESCRITA' || bina
+            ? datos.estudiantes.map(({ nombre }) => nombre).join(' / ') : estudiante?.nombre) || 'Sin estudiantes registrados'}</h2>
+          {tipo === 'ESCRITA' && datos.estudiantes.length > 1 && <p>La calificación se aplica a ambos estudiantes.</p>}
+        </div>
         <div className="em-selectores">
-          {tipo === 'ORAL' && !bina && <div className="field"><label htmlFor="em-estudiante">Estudiante</label>
+          {tipo === 'ORAL' && !bina && !soloConsulta && datos.estudiantes.length > 1 && <div className="field">
+            <label htmlFor="em-estudiante">Estudiante</label>
             <select className="select" id="em-estudiante" value={estudiante?.id ?? ''} onChange={(e) => {
-              if (confirmarCambio()) { setEstudianteId(e.target.value); }
-            }}>{datos.estudiantes.map((e) => <option key={e.id} value={e.id}>{e.nombre}</option>)}</select></div>}
-          {evaluadoresEtapa.length === 1 ? <p className="em-evaluador-actual">Evalúa <strong>{evaluador?.nombre}</strong></p> : <div className="field"><label htmlFor="em-evaluador">Evaluador</label>
+              if (confirmarCambio()) setEstudianteId(e.target.value);
+            }}>{datos.estudiantes.map((e) => <option key={e.id} value={e.id}>{e.nombre}</option>)}</select>
+          </div>}
+          {soloConsulta || evaluadoresEtapa.length === 1 ? <p className="em-evaluador-actual">{notasCerradas ? 'Evaluó' : 'Evalúa'} <strong>{evaluador?.nombre}</strong></p> : <div className="field"><label htmlFor="em-evaluador">Evaluador</label>
             <select className="select" id="em-evaluador" value={evaluador?.id ?? ''} onChange={(e) => {
               if (confirmarCambio()) { setEvaluadorId(e.target.value); }
             }}>{evaluadoresEtapa.map((e) => <option key={e.id} value={e.id}>{e.nombre}</option>)}</select></div>}
-          {etapasEditables.length > 1 && <div className="field"><label htmlFor="em-etapa">Etapa</label>
+          {!soloConsulta && etapasEditables.length > 1 && <div className="field"><label htmlFor="em-etapa">Etapa</label>
             <select className="select" id="em-etapa" value={etapa?.id ?? ''} onChange={(e) => {
               if (confirmarCambio()) { setEtapaId(e.target.value); }
             }}>{etapasEditables.map((e) => <option key={e.id} value={e.id}>{e.nombre}</option>)}</select></div>}
         </div>
+        {bina && <div className="em-seleccion-bina" aria-label="Estudiante en pantalla" role="group">
+          {modelos.map((modelo) => <button className="button button-outline" type="button" key={modelo.estudiante.id}
+            aria-pressed={modelo.estudiante.id === estudianteActivo}
+            onClick={() => setEstudianteId(modelo.estudiante.id)}>
+            {modelo.estudiante.nombre} · {modelo.cerrado ? 'Nota confirmada' : estadoNota(modelo)}
+          </button>)}
+        </div>}
+        {notasCerradas && !bina && <div className="em-contexto-etapa">
+          <strong>Nota confirmada{primero.evaluacion?.total != null ? ` · ${primero.evaluacion.total} / ${maximoEtapa(rubricaFormulario, etapa.id).toFixed(2)}` : ''}</strong>
+          {primero.evaluacion?.cerradaEn && <small> · {new Date(primero.evaluacion.cerradaEn).toLocaleString('es-CO')}</small>}
+        </div>}
         {tipo === 'ESCRITA' && etapa?.descripcion && <div className="em-contexto-escrito em-contexto-etapa">
           <p>{etapa.descripcion}</p>
         </div>}
         </div>
-        {etapa?.kind === 'ORAL' && modelos.every((m) => m.bloqueadoSinSesion) ?
+        {esSustentacion && modelos.every((m) => m.bloqueadoSinSesion && !m.cerrado) ?
           <EstadoVacio title="Sustentación sin programar" description="Programa la sustentación para habilitar la calificación oral." /> :
           !etapa ? <EstadoVacio title="Sin etapa" description="Esta rúbrica no tiene una etapa para esta evaluación."/> :
-          <form noValidate onSubmit={(evento) => { evento.preventDefault(); }} className={tipo === 'ORAL' ? 'em-form em-oral' : 'em-form em-escrita'}>
-            {bina ? <FormularioRubricaComparativa rubrica={rubricaFormulario} etapaId={etapa.id} mostrarObservaciones={false}
+          <form noValidate onSubmit={(evento) => { evento.preventDefault(); }} className={esSustentacion ? 'em-form em-oral' : 'em-form em-escrita'}>
+            {bina ? <FormularioRubricaComparativa rubrica={rubricaFormulario} etapaId={etapa.id}
+              mostrarObservaciones={!esSustentacion} mostrarCabecera={false} estudianteActivo={estudianteActivo}
               estudiantes={datos.estudiantes.map((e) => ({ ...e, nombres: e.nombre, apellidos: '' }))}
               formularios={porEstudiante}
               estados={Object.fromEntries(modelos.map((m) => [m.estudiante.id, {
@@ -643,18 +660,20 @@ function EvaluacionIntegrada({ tipo = 'ORAL', etapaInicial, evaluadorInicial }) 
               readOnly={!editable || contextoCargado !== claveRespaldo}
               guardadoEnCurso={guardando}
               bloqueoEdicion={estadoLocal === ESTADO_LOCAL.CONFLICTO}
-              showObservations={tipo !== 'ORAL'}
-              showCompletionState
-              nombreParaRueda={tipo === 'ORAL' ? estudiante?.nombre : undefined}
+              showObservations={!esSustentacion}
+              showCompletionState={!esSustentacion}
+              nombreParaRueda={esSustentacion ? estudiante?.nombre : undefined}
               preservarPrecision
               mostrarEtiquetaCerrada={Boolean(cerrado)}
-              mostrarCabecera={tipo !== 'ESCRITA'}
+              mostrarCabecera={false}
               className="em-rubrica-formulario"
               idPrefix="em-mer-oral"
             />}
-            {modelos.map((modelo) => <section className="em-controles-evaluacion" key={modelo.estudiante?.id ?? 'escrita'}>
-              {bina && <h3>{modelo.estudiante.nombre} · {sumarCalificaciones(modelo.calificaciones, indicadores).toFixed(2)} / {maximoEtapa(rubricaFormulario, etapa.id).toFixed(2)}</h3>}
-              {tipo === 'ORAL' && indicadores.length > 0 && <details className="em-comentario">
+            {modelos.map((modelo) => <section className="em-controles-evaluacion" key={modelo.estudiante?.id ?? 'escrita'}
+              data-inactivo-movil={bina && modelo.estudiante.id !== estudianteActivo ? 'true' : undefined}>
+              {bina && <h3>{modelo.estudiante.nombre} · {estadoNota(modelo)} · {modelo.evaluacion?.estado === 'CERRADA' && modelo.evaluacion.total != null
+                ? modelo.evaluacion.total : sumarCalificaciones(modelo.calificaciones, indicadores).toFixed(2)} / {maximoEtapa(rubricaFormulario, etapa.id).toFixed(2)}</h3>}
+              {esSustentacion && indicadores.length > 0 && (!modelo.cerrado || Object.values(modelo.observaciones).some(Boolean)) && <details className="em-comentario">
                 <summary>Comentario final de {modelo.estudiante?.nombre} (opcional){modelo.observaciones[indicadores.at(-1).id] ? ' · registrado' : ''}</summary>
                 <textarea className="textarea" rows={2} aria-label={`Comentario final de ${modelo.estudiante?.nombre}`}
                   value={modelo.observaciones[indicadores.at(-1).id] ?? ''}
@@ -673,32 +692,29 @@ function EvaluacionIntegrada({ tipo = 'ORAL', etapaInicial, evaluadorInicial }) 
                 </button>
               )}
             </section>)}
-            {tipo === 'ORAL' && datos.puedeCerrarEvaluaciones && <section className="em-revision" aria-label="Avance de calificaci?n">
+            {tipo === 'ORAL' && !soloConsulta && !notasCerradas && datos.puedeCerrarEvaluaciones && <section className="em-revision" aria-label="Avance de calificación">
               <div className="em-revision-avance">
                 {modelos.map((m) => (
                   <div key={m.estudiante?.id}>
                     <strong>{m.estudiante?.nombre}</strong>
-                    <span>{estadoNota(m)} ? {indicadores.filter(({ id }) => tieneNota(m, id)).length}/{indicadores.length}</span>
+                    <span>{estadoNota(m)} · {indicadores.filter(({ id }) => tieneNota(m, id)).length}/{indicadores.length}</span>
                   </div>
                 ))}
               </div>
+              {modelos.some((m) => m.editable && !m.completo && m.estadoLocal !== ESTADO_LOCAL.CONFLICTO) && (
+                <button type="button" className="button button-outline" onClick={(evento) => {
+                  const pendientes = modelos.filter((m) => m.editable && !m.completo && m.estadoLocal !== ESTADO_LOCAL.CONFLICTO);
+                  const siguiente = pendientes.find((m) => m.estudiante?.id === estudianteActivo) ?? pendientes[0];
+                  if (siguiente) enfocarIndicador(siguiente, evento.currentTarget.form);
+                }}>Siguiente indicador pendiente</button>
+              )}
               <button type="button" className="button button-primary" disabled={modelos.every((m) => m.cerrado) || modelos.some((m) => m.guardando)}
                 onClick={(evento) => void revisar(evento.currentTarget.form)}>
-                Revisar y terminar
+                {esSustentacion ? 'Revisar y terminar' : 'Revisar y confirmar notas'}
               </button>
             </section>}
           </form>}
       </section>
-      <details className="card em-seccion">
-        <summary><BookOpenCheck size={20}/> Estructura de la rúbrica</summary>
-        {datos.etapas.map((e) => <div className="em-etapa" key={e.id}>
-          <strong>{e.nombre || e.kind} <small>· {e.scope === 'TRABAJO_COMPARTIDO' ? 'Compartida' : 'Individual'}</small></strong>
-          {e.categorias.map((c) => <div className="em-categoria" key={c.id}>
-            <span>{c.nombre}</span>
-            <ul>{c.indicadores.map((i) => <li key={i.id}>{i.label || i.descripcion || 'Indicador'} <small>Máx. {i.calificacionMaxima}</small></li>)}</ul>
-          </div>)}
-        </div>)}
-      </details>
       <div className="em-volver"><button className="button button-outline" type="button"
         disabled={actualizando || modelos.some((modelo) => modelo.guardando)}
         onClick={() => void irAlExpediente()}>Ir al expediente</button></div>

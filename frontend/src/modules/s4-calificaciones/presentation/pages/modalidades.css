@@ -78,7 +78,19 @@
 .modalidades-form button:disabled,
 .modalidad-actions button:disabled { cursor: wait; opacity: .65; }
 
-.modalidades-catalog-header { align-items: center; }
+.modalidades-catalog-header {
+  align-items: flex-start;
+  flex-wrap: wrap;
+}
+
+.modalidades-catalog-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: .5rem;
+  margin-inline-start: auto;
+  min-width: 0;
+}
 .modalidades-filtros {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(150px, .32fr);

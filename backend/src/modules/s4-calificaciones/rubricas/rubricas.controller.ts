@@ -25,6 +25,7 @@ import { CrearVersionRubricaDto } from './dto/crear-version-rubrica.dto';
 import {
   CrearRubricaCompletaDto,
   CrearVersionRubricaCompletaDto,
+  VistaPreviaRubricaDto,
 } from './dto/estructura-rubrica-completa.dto';
 import { RubricasService } from './rubricas.service';
 
@@ -60,6 +61,15 @@ export class RubricasController {
     @Body() dto: CrearRubricaDto,
   ) {
     return this.rubricas.crear(dto, actorValidadoDe(solicitud), correlationIdDe(correlationId));
+  }
+
+  @Post('vista-previa/pdf')
+  @HttpCode(HttpStatus.OK)
+  @RequiereCapacidades('rubricas:administrar')
+  @Header('Access-Control-Expose-Headers', 'Content-Disposition')
+  async vistaPrevia(@Body() dto: VistaPreviaRubricaDto) {
+    const pdf = await this.rubricas.pdfVistaPrevia(dto);
+    return new StreamableFile(pdf, { type: 'application/pdf', disposition: 'inline; filename="rubrica-vista-previa.pdf"' });
   }
 
   @Post('completas')

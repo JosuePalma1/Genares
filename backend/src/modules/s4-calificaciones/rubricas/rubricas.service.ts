@@ -26,6 +26,7 @@ import { ActivarVersionRubricaDto, RetirarVersionRubricaDto } from './dto/activa
 import {
   CrearRubricaCompletaDto,
   CrearVersionRubricaCompletaDto,
+  VistaPreviaRubricaDto,
   EtapaRubricaCompletaDto,
 } from './dto/estructura-rubrica-completa.dto';
 import {
@@ -1299,6 +1300,34 @@ export class RubricasService {
       correlationId: evento.correlationId,
       ocurridoEn: new Date(),
     });
+  }
+
+  pdfVistaPrevia({ modalidad, escalaFinal, etapas }: VistaPreviaRubricaDto): Promise<Buffer> {
+    const sumar = (valores: string[]) => valores.some(Boolean)
+      ? (valores.reduce((total, valor) => total + Math.round(Number(valor) * 100), 0) / 100).toFixed(2)
+      : '';
+    const partes = etapas.map((etapa, indice) => {
+      const categorias = etapa.categorias.map((categoria, posicion) => ({
+        nombre: categoria.nombre.trim() || `Categoría ${posicion + 1}`,
+        calificacionMaxima: sumar(categoria.indicadores.map(({ valor }) => valor)),
+        indicadores: categoria.indicadores.map(({ descripcion, valor }) => ({
+          label: '',
+          descripcion,
+          calificacionMaxima: valor,
+        })),
+      }));
+      return {
+        nombre: etapa.nombre.trim() || `Etapa ${indice + 1}`,
+        porcentaje: etapa.porcentaje || null,
+        calificacionMaxima: sumar(categorias.map(({ calificacionMaxima }) => calificacionMaxima)),
+        categorias,
+      };
+    });
+    return dibujarRubricaPdf(camposRubricaEnBlanco({
+      modalidad,
+      escalaFinal,
+      etapas: partes.length ? partes : [{ nombre: 'Vista previa', calificacionMaxima: '', categorias: [] }],
+    }));
   }
 
   /** PDF de la versión en blanco (sin estudiante ni notas), para revisar cómo se imprimirá. */

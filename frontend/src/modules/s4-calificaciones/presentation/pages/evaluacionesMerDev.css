@@ -34,13 +34,6 @@
   padding-inline-end:6.5rem;
 }
 .em-seccion h2{display:flex;align-items:center;gap:9px;font-size:1.13rem;margin:0 0 15px}
-.em-etapa{border:1px solid var(--border,#e2e8f0);border-radius:10px;padding:15px;margin-bottom:12px}
-.em-etapa>strong{display:block;margin-bottom:10px}
-.em-etapa>strong small{color:var(--text-muted,#64748b);font-weight:normal}
-.em-categoria{padding:9px 0;border-top:1px solid var(--border,#e2e8f0)}
-.em-categoria ul{margin:7px 0 0;padding-left:20px}
-.em-categoria li{padding:3px 0}
-.em-categoria li small{color:var(--text-muted,#64748b);margin-left:7px}
 .em-evaluador-actual{margin:0;font-size:1rem;overflow-wrap:anywhere}
 .em-evaluador-actual strong{font-size:1.13rem}
 .em-ayuda{font-size:.88rem;color:var(--text-muted,#64748b);line-height:1.5}
@@ -67,9 +60,18 @@
 .em-tarjeta-contexto .em-selectores{grid-template-columns:minmax(0,1fr);gap:.6rem;margin:0;min-width:0}
 .em-tarjeta-contexto .em-selectores .select{width:100%;min-width:0}
 .em-contexto-etapa{grid-column:1/-1;border-top:1px solid var(--border,#d5dfe8);padding-top:.7rem}
+.em-seleccion-bina{display:none}
 @media(max-width:700px){.em-tarjeta-contexto{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:700px){
+  .em-seleccion-bina{display:flex;flex-wrap:wrap;gap:.4rem;grid-column:1/-1}
+  .em-seleccion-bina .button{flex:1;min-width:min(12rem,100%);overflow-wrap:anywhere}
+  .em-seleccion-bina [aria-pressed="true"]{
+    background:var(--color-primary-soft,#e8f0fa);border-color:var(--color-primary,#153e62)
+  }
+  .evaluaciones-mer-page .em-form [data-inactivo-movil="true"]{display:none}
+}
 .em-escrita .em-controles-evaluacion{display:contents}
-.evaluaciones-mer-page .em-escrita .em-rubrica-formulario .rubrica-live-summary{position:static;box-shadow:none}
+.evaluaciones-mer-page .em-form .em-rubrica-formulario .rubrica-live-summary{position:static;box-shadow:none}
 .em-barra-escrita{
   position:sticky;bottom:0;z-index:4;gap:.5rem 1rem;padding:.65rem .8rem;
   border:1px solid var(--border,#d5dfe8);border-radius:.65rem;

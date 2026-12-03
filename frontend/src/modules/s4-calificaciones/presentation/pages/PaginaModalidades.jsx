@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { BookOpenCheck, Pencil, Plus, RefreshCw } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { DialogoGenares as Swal } from '../components/dialogos';
-import { AlertaInstitucional, EncabezadoPagina, InsigniaEstado } from '../components/interfaz';
+import { AlertaInstitucional, InsigniaEstado } from '../components/interfaz';
 import { ModalFormularioCatalogo } from '../components/ModalFormularioCatalogo';
 import { TablaCatalogo } from '../components/TablaCatalogo';
 import { modalidades as modalidadesPrototipo } from '../../infrastructure/datos/datosPrototipo';
@@ -265,19 +265,13 @@ export default function PaginaModalidades() {
   }
 
   return <div className="modalidades-page">
-    <EncabezadoPagina
-      eyebrow="Rúbricas"
-      title="Modalidades de titulación"
-      description="Consulte el catálogo y la familia de rúbricas asociada a cada modalidad."
-      breadcrumbs={[{ etiqueta: 'Inicio', to: '/dashboard' }, { etiqueta: 'Rúbricas', to: '/rubricas' }, { etiqueta: 'Modalidades de titulación' }]}
-      actions={esApi ? <>
+    {(esApi || puedeGestionarCatalogo) && <section className="card modalidades-catalog" aria-labelledby="modalidades-titulo">
+      <header className="modalidades-catalog-header"><div><span className="section-kicker">Catálogo institucional</span><h2 id="modalidades-titulo">Modalidades registradas</h2></div>
+        {esApi && <div className="modalidades-catalog-actions">
         <button className="button button-outline" type="button" onClick={() => recargar()} disabled={cargando}><RefreshCw size={16} aria-hidden="true" /> Actualizar</button>
         {puedeAdministrar && <button className="button button-primary" type="button" onClick={abrirNuevo}><Plus size={18} aria-hidden="true" /> Nueva modalidad</button>}
-      </> : null}
-    />
-
-    {(esApi || puedeGestionarCatalogo) && <section className="card modalidades-catalog" aria-labelledby="modalidades-titulo">
-      <header className="modalidades-catalog-header"><div><span className="section-kicker">Catálogo institucional</span><h2 id="modalidades-titulo">Modalidades registradas</h2></div></header>
+        </div>}
+      </header>
       <TablaCatalogo
         caption="Modalidades registradas"
         registros={registros}

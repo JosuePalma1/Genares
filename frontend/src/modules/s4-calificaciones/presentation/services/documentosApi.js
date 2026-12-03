@@ -1,3 +1,4 @@
+import { centesimasPonderacion, formatearCentesimas, ESQUEMA_CALIFICACION } from '../../domain/creacionRubricaCompleta';
 import { crearClienteHttp, ErrorApiHttp, ErrorRespuestaApi } from './clienteHttp';
 import { API_BASE_URL } from '../../infrastructure/config/rubricas';
 import { FUENTE_EVALUACIONES } from '../../infrastructure/config/evaluaciones';
@@ -71,12 +72,13 @@ export async function pdfConNombre(respuesta, porDefecto = 'documento.pdf') {
   return new File([blob], nombreDeDisposition(respuesta.headers.get('content-disposition'), porDefecto), { type: 'application/pdf' });
 }
 
-async function pedirPdf(url, signal) {
+async function pedirPdf(url, signal, opciones = {}) {
   const respuesta = await fetch(url, {
     signal,
     credentials: 'omit',
     cache: 'no-store',
-    headers: { Accept: 'application/pdf', ...cabeceraSesionDemo() },
+    ...opciones,
+    headers: { Accept: 'application/pdf', ...cabeceraSesionDemo(), ...opciones.headers },
   });
   if (!respuesta.ok) throw new ErrorApiHttp(respuesta.status);
   if (!respuesta.headers.get('content-type')?.includes('application/pdf')) throw new Error('El servidor no devolvió un documento PDF.');
@@ -94,4 +96,28 @@ export async function obtenerPdfDocumento(ruta, signal) {
 /** Vista previa en blanco de una versión de rúbrica (sin estudiante ni notas). */
 export function obtenerPdfVersionRubrica(versionId, signal) {
   return pedirPdf(`${API_BASE_URL}/versiones-rubrica/${encodeURIComponent(versionId)}/pdf`, signal);
+}
+
+export function obtenerPdfVistaPreviaRubrica(datos, modalidad) {
+  const decimal = (entrada) => {
+    const valor = centesimasPonderacion(String(entrada ?? '').trim().replace(',', '.'));
+    return valor === null || valor > 99999n ? '' : formatearCentesimas(valor);
+  };
+  const etapas = datos.etapas.map((etapa) => ({
+    nombre: etapa.nombre,
+    porcentaje: datos.esquema?.modo === ESQUEMA_CALIFICACION.PORCENTAJES
+      ? decimal(etapa.porcentaje) || undefined : undefined,
+    categorias: etapa.categorias.map((categoria) => ({
+      nombre: categoria.nombre,
+      indicadores: categoria.indicadores.map((indicador) => ({
+        descripcion: indicador.descripcion,
+        valor: decimal(indicador.calificacionMaxima),
+      })),
+    })),
+  }));
+  return pedirPdf(`${API_BASE_URL}/rubricas/vista-previa/pdf`, undefined, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'X-Genares-Write-Intent': 'local-development' },
+    body: JSON.stringify({ etapas, modalidad, escalaFinal: datos.escalaFinal ?? 10 }),
+  });
 }

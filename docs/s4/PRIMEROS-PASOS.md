@@ -82,6 +82,8 @@ Copy-Item .\backend\.env.example .\backend\.env
 
 Abre `backend/.env` y pon en `DB_PASSWORD` la contraseña del paso 3.3. No cambies el usuario (`genares`) ni el nombre de la base. Este archivo no se sube a GitHub.
 
+Para guardar cambios desde el frontend local, conserva `LOCAL_DEV_WRITE_ORIGINS=http://127.0.0.1:5173,http://localhost:5173`. Si el frontend usa otro puerto, incluye su origen exacto y reinicia el backend.
+
 ## 5. Arrancar
 
 ```powershell

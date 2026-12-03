@@ -41,10 +41,9 @@ function FilaEvaluacion({ etapa, trabajoId, bloqueo, estudiante, mostrarEstudian
   const ruta = etapa.tipo === 'ESCRITA' ? 'escrita' : `oral/${etapa.idEstudiante}`;
   const parametros = new URLSearchParams({ etapa: etapa.idEtapa });
   if (etapa.idEvaluador) parametros.set('evaluador', etapa.idEvaluador);
-  if (!consulta) {
-    parametros.set('vista', 'independiente');
-    parametros.set('volver', '/mis-evaluaciones');
-  }
+  parametros.set('vista', 'independiente');
+  parametros.set('volver', '/mis-evaluaciones');
+  if (consulta) parametros.set('modo', 'consulta');
   return (
     <div className="mis-evaluaciones-fila">
       <div className="mis-evaluaciones-etapa">
@@ -56,7 +55,7 @@ function FilaEvaluacion({ etapa, trabajoId, bloqueo, estudiante, mostrarEstudian
       </div>
       {(!bloqueo || consulta) && <Link className={`button button-${!consulta && prioritaria ? 'primary' : 'outline'}`}
         to={`/evaluaciones/${trabajoId}/${ruta}?${parametros}`}
-        target={consulta ? undefined : '_blank'} rel={consulta ? undefined : 'noopener'}
+        target="_blank" rel="noopener"
         aria-label={estudiante ? `${accion} de ${estudiante}` : undefined}>{accion}</Link>}
     </div>
   );

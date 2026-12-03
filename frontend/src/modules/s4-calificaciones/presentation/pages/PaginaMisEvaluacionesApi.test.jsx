@@ -131,6 +131,7 @@ describe('Mis evaluaciones paginadas en el servidor', () => {
     expect(html).toContain('Ver evaluación escrita [4,25 / 5,00]');
     expect(html).toContain('Ver evaluación oral [0,00 / 5,00] de Andrea Vera');
     expect(html).toContain('Ver evaluación oral [4,75 / 5,00] de María Vera');
+    expect(html.match(/modo=consulta" target="_blank"/g)).toHaveLength(3);
   });
 
   it('muestra los datos secundarios en la tarjeta y reserva los PDF para el expediente', () => {

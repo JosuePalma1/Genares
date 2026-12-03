@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { ArrowDown, ArrowLeft, ArrowUp, Plus, RefreshCw, Save, Trash2 } from 'lucide-react';
+import { ArrowDown, ArrowLeft, ArrowUp, Eye, Plus, RefreshCw, Save, Trash2, X } from 'lucide-react';
 import { DialogoGenares as Swal } from '../components/dialogos';
 import { AlertaInstitucional, EncabezadoPagina } from '../components/interfaz';
 import { FUENTE_RUBRICAS } from '../../infrastructure/config/rubricas';
@@ -38,6 +38,9 @@ import {
   crearRubricaCompletaApi,
   crearVersionCompletaRubricaApi,
 } from '../services/rubricasApi';
+import { usarDesplazamientoPagina } from '../components/DesplazamientoPagina';
+import { BotonPdf } from '../components/BotonPdf';
+import { obtenerPdfVistaPreviaRubrica } from '../services/documentosApi';
 import './rubricaCompleta.css';
 
 const SCOPE_OPTIONS = [
@@ -96,6 +99,9 @@ export default function PaginaNuevaRubrica() {
   const [guardando, setGuardando] = useState(false);
   const [conflicto, setConflicto] = useState(false);
   const [anuncio, setAnuncio] = useState('');
+  const { mostrarSubir, desplazarHasta } = usarDesplazamientoPagina();
+  const [archivoRubrica, setArchivoRubrica] = useState(null);
+  const selectorArchivoRubrica = useRef(null);
   const [importando, setImportando] = useState(false);
   const [importacion, setImportacion] = useState(null);
   const lecturaEnCurso = useRef(null);
@@ -197,9 +203,8 @@ export default function PaginaNuevaRubrica() {
     setTieneCambios(true);
   }
 
-  async function importarArchivo(evento) {
-    const archivo = evento.currentTarget.files?.[0];
-    evento.currentTarget.value = '';
+  async function importarArchivo() {
+    const archivo = archivoRubrica;
     if (!archivo || !puedeCrear || clonandoVersion || lecturaEnCurso.current || envioEnCurso.current) return;
     const controlador = new AbortController();
     const { signal } = controlador;
@@ -413,13 +418,29 @@ export default function PaginaNuevaRubrica() {
     </AlertaInstitucional>}
 
     {contexto && categoriasDisponibles && (!clonandoVersion || versionBase) && <form className="rubrica-completa-form" onSubmit={guardar} noValidate>
-      {puedeCrear && !clonandoVersion && <section className="rubrica-completa-section" aria-labelledby="rubrica-importar-titulo">
-        <h2 id="rubrica-importar-titulo">Importar desde Word o PDF</h2>
+      <section className="rubrica-completa-section" aria-labelledby="rubrica-completa-general">
+        <div className="rubrica-completa-section-heading"><h2 id="rubrica-completa-general">Identificación y alcance académico</h2></div>
+        {puedeCrear && !clonandoVersion && <section className="rubrica-completa-importar" aria-labelledby="rubrica-importar-titulo">
+        <h3 id="rubrica-importar-titulo">Importar desde Word o PDF</h3>
         <p id="rubrica-importar-ayuda">Elige un .docx o un PDF con texto y tablas de indicadores y valoración. Tamaño máximo de 10 MB.</p>
         <div className="field">
           <label htmlFor="rubrica-importar-archivo">Archivo de la rúbrica</label>
-          <input id="rubrica-importar-archivo" type="file" accept=".docx,.pdf" aria-describedby="rubrica-importar-ayuda"
-            onChange={importarArchivo} disabled={importando || guardando || actualizando} />
+          <div className="rubrica-completa-archivo">
+            <input ref={selectorArchivoRubrica} id="rubrica-importar-archivo" type="file" accept=".docx,.pdf"
+              aria-describedby="rubrica-importar-ayuda"
+              onChange={(evento) => setArchivoRubrica(evento.currentTarget.files?.[0] ?? null)}
+              disabled={importando || guardando || actualizando} />
+            {archivoRubrica && <button type="button" className="button button-outline button-sm"
+              aria-label="Quitar archivo seleccionado" title="Quitar archivo seleccionado"
+              disabled={importando || guardando || actualizando} onClick={() => {
+                const selector = selectorArchivoRubrica.current;
+                selector.value = '';
+                setArchivoRubrica(null);
+                selector.focus();
+              }}><X size={16} aria-hidden="true" /></button>}
+          </div>
+          <button type="button" className="button button-primary" onClick={importarArchivo}
+            disabled={!archivoRubrica || importando || guardando || actualizando}>Subir archivo</button>
         </div>
         {importando && <p role="status">Leyendo archivo…</p>}
         {importacion && <div className="rubrica-importacion-revision">
@@ -427,8 +448,6 @@ export default function PaginaNuevaRubrica() {
           {importacion.avisos.length > 0 && <ul>{importacion.avisos.map((aviso) => <li key={aviso}>{aviso}</li>)}</ul>}
         </div>}
       </section>}
-      <section className="rubrica-completa-section" aria-labelledby="rubrica-completa-general">
-        <div className="rubrica-completa-section-heading"><span className="section-kicker">A. Configuración general</span><h2 id="rubrica-completa-general">Identificación y alcance académico</h2></div>
         <div className="rubrica-completa-metadata">
           {clonandoVersion
             ? <div className="field"><span className="rubrica-completa-label">Modalidad</span><p>{versionBase.modalidad}</p></div>
@@ -460,9 +479,9 @@ export default function PaginaNuevaRubrica() {
         </fieldset>
       </section>
 
-      <section className="rubrica-completa-section" aria-labelledby="rubrica-presentacion">
+      <details className="rubrica-completa-section rubrica-completa-disclosure">
+        <summary>Presentación de la evaluación</summary>
         <div className="rubrica-completa-section-heading">
-          <h2 id="rubrica-presentacion">Presentación de la evaluación</h2>
           <p>Ejemplo. «Revisión proyecto escrito» aparece en el banner. Debajo se lee «Rúbrica de evaluación de trabajo de integración curricular», «Modalidad Proyecto Integrador» y «Parte I». En la etapa oral puedes usar «Sustentación del proyecto» y «Parte II».</p>
         </div>
         <div className="field">
@@ -480,9 +499,9 @@ export default function PaginaNuevaRubrica() {
             onChange={(e) => cambiarDato('subtituloModalidad', e.target.value)} />
           <small>Si lo dejas vacío, se muestra la modalidad del trabajo.</small>
         </div>
-      </section>
+      </details>
       <section className="rubrica-completa-section" aria-labelledby="rubrica-completa-esquema">
-        <div className="rubrica-completa-section-heading"><span className="section-kicker">B. Esquema de calificación</span><h2 id="rubrica-completa-esquema">Cómo se calcula la nota final</h2><p>Indique primero cuánto vale cada parte y cómo se combinan. La nota final se expresa sobre {datos.escalaFinal ?? 10}.</p></div>
+        <div className="rubrica-completa-section-heading"><h2 id="rubrica-completa-esquema">Cómo se calcula la nota final</h2><p>Indique primero cuánto vale cada parte y cómo se combinan. La nota final se expresa sobre {datos.escalaFinal ?? 10}.</p></div>
         <div className="rubrica-esquema-atajos" role="group" aria-label="Esquemas frecuentes">
           <span>Esquemas frecuentes:</span>
           {ATAJOS_ESQUEMA.map((atajo) => <button key={atajo.id} type="button" className="button button-outline" disabled={!puedeCrear || guardando}
@@ -520,44 +539,54 @@ export default function PaginaNuevaRubrica() {
           })}
         </div>
         <p className={`rubrica-esquema-resumen is-${resumenEsquema.estado}`} aria-live="polite" aria-invalid={errores.some(({ campo }) => campo === 'esquema')}>{resumenEsquema.mensaje}</p>
+        <button id="agregar-etapa-rubrica" className="button button-outline" type="button"
+          disabled={!puedeCrear || guardando} onClick={() => {
+            cambiarEtapas(agregarEtapaRubrica(datos.etapas));
+            setAnuncio('Etapa agregada. Puedes definir su valor en esta tarjeta.');
+          }}><Plus size={16} /> Agregar etapa</button>
       </section>
 
       <section className="rubrica-completa-section" aria-labelledby="rubrica-completa-etapas">
-        <div className="rubrica-completa-section-heading rubrica-completa-stages-heading"><div><span className="section-kicker">C. Estructura de evaluación</span><h2 id="rubrica-completa-etapas">Etapas</h2><p>Los ámbitos son editables y no dependen del nombre de la etapa.</p></div><button id="agregar-etapa-rubrica" className="button button-outline" type="button" disabled={!puedeCrear || guardando} onClick={() => { const etapas = agregarEtapaRubrica(datos.etapas); cambiarEtapas(etapas); setAnuncio('Etapa agregada.'); requestAnimationFrame(() => document.getElementById(`etapa-nombre-${etapas.at(-1).claveLocal}`)?.focus()); }}><Plus size={16} /> Agregar etapa</button></div>
+        <div className="rubrica-completa-section-heading rubrica-completa-stages-heading"><div><h2 id="rubrica-completa-etapas">Etapas</h2><p>Los ámbitos son editables y no dependen del nombre de la etapa.</p></div></div>
         <p role="status" aria-live="polite" className="rubrica-completa-announcement">{anuncio}</p>
         {datos.etapas.map((etapa, indiceEtapa) => {
           const resumen = resumenes[indiceEtapa];
           const totalTexto = resumen.total === null ? '—' : formatearCentesimas(resumen.total);
           const nombreEtapa = etapa.nombre.trim() || `etapa ${indiceEtapa + 1}`;
-          return <article className="rubrica-completa-stage" key={etapa.claveLocal} aria-labelledby={`etapa-title-${etapa.claveLocal}`}>
+          return <div className="rubrica-completa-stage-card" key={etapa.claveLocal}>
+            <details className="rubrica-completa-stage">
+            <summary className="rubrica-completa-stage-summary">
+              <strong>{nombreEtapa}</strong>
+              <span>{SCOPE_OPTIONS.find(({ value }) => value === etapa.alcance)?.label ?? 'Sin ámbito'}</span>
+              <span>{totalTexto} puntos{pesos ? ` · ${pesos[indiceEtapa].toLocaleString('es-EC', { maximumFractionDigits: 2 })} %` : ''}</span>
+              {errores.some(({ campo }) => campo.startsWith(`etapas.${indiceEtapa}.`)) && <strong>Revisar campos</strong>}
+            </summary>
             <header className="rubrica-completa-stage-heading">
               <span className="rubrica-stage-number" aria-hidden="true">{indiceEtapa + 1}</span>
               <div className="rubrica-completa-stage-fields">
                 <div className="field"><label htmlFor={`etapa-nombre-${etapa.claveLocal}`}>Nombre de etapa <span aria-hidden="true">*</span></label><input id={`etapa-nombre-${etapa.claveLocal}`} className="input" maxLength={220} value={etapa.nombre} disabled={!puedeCrear || guardando} aria-invalid={errores.some(({ campo }) => campo === `etapas.${indiceEtapa}.nombre`)} onChange={(e) => cambiarEtapas(cambiarEtapaRubrica(datos.etapas, etapa.claveLocal, { nombre: e.target.value }))} /></div>
                 <div className="field">
-                  <label htmlFor={`etapa-titulo-${etapa.claveLocal}`}>Título del banner (opcional)</label>
+                  <label htmlFor={`etapa-titulo-${etapa.claveLocal}`}>Título en la pantalla de calificación (opcional)</label>
                   <input id={`etapa-titulo-${etapa.claveLocal}`} className="input" maxLength={220}
                     value={etapa.tituloPresentacion ?? ''} disabled={!puedeCrear || guardando}
                     placeholder="Ej. Sustentación del proyecto"
                     onChange={(e) => cambiarEtapas(cambiarEtapaRubrica(datos.etapas, etapa.claveLocal, { tituloPresentacion: e.target.value }))} />
+                  <small>Reemplaza el nombre de la etapa en el encabezado de calificación.</small>
                 </div>
                 <div className="field">
-                  <label htmlFor={`etapa-parte-${etapa.claveLocal}`}>Etiqueta de parte (opcional)</label>
+                  <label htmlFor={`etapa-parte-${etapa.claveLocal}`}>Identificador de la parte (opcional)</label>
                   <input id={`etapa-parte-${etapa.claveLocal}`} className="input" maxLength={80}
                     value={etapa.etiquetaParte ?? ''} disabled={!puedeCrear || guardando || etapa.etiquetaParte === ''}
                     placeholder="Ej. Parte II"
                     onChange={(e) => cambiarEtapas(cambiarEtapaRubrica(datos.etapas, etapa.claveLocal, { etiquetaParte: e.target.value || null }))} />
                   <label><input type="checkbox" checked={etapa.etiquetaParte === ''} disabled={!puedeCrear || guardando}
                     onChange={(e) => cambiarEtapas(cambiarEtapaRubrica(datos.etapas, etapa.claveLocal, { etiquetaParte: e.target.checked ? '' : null }))} /> Ocultar etiqueta de parte</label>
-                  <small>Sin una etiqueta propia, la parte de una etapa estándar sigue su orden en la rúbrica.</small>
+                  <small>Se muestra debajo del encabezado institucional. Por defecto se usa el orden de la etapa, por ejemplo, Parte I o Parte II.</small>
                 </div>
                 <div className="field"><label htmlFor={`etapa-alcance-${etapa.claveLocal}`}>Ámbito de evaluación <span aria-hidden="true">*</span></label><select id={`etapa-alcance-${etapa.claveLocal}`} className="select" value={etapa.alcance} disabled={!puedeCrear || guardando} aria-invalid={errores.some(({ campo }) => campo === `etapas.${indiceEtapa}.alcance`)} onChange={(e) => cambiarEtapas(cambiarEtapaRubrica(datos.etapas, etapa.claveLocal, { alcance: e.target.value }))}><option value="">Seleccione un ámbito</option>{SCOPE_OPTIONS.map((opcion) => <option key={opcion.value} value={opcion.value}>{opcion.label}</option>)}</select></div>
-                <h3 id={`etapa-title-${etapa.claveLocal}`} className="sr-only">Etapa {indiceEtapa + 1}: {nombreEtapa}</h3>
               </div>
               <div className={`rubrica-completa-total is-${resumen.estado}`} aria-live="polite" aria-invalid={errores.some(({ campo }) => campo === `etapas.${indiceEtapa}.total`)}><span>Total de etapa</span><strong>{totalTexto} <small>{resumen.declarado ? `/ ${formatearCentesimas(resumen.declarado)}` : 'puntos'}</small></strong><small>{resumen.mensaje}</small></div>
-              <BotonesOrden etiqueta={nombreEtapa} indice={indiceEtapa} longitud={datos.etapas.length} bloqueado={!puedeCrear || guardando}
-                mover={(direccion) => { cambiarEtapas(moverElementoRubrica(datos.etapas, indiceEtapa, direccion)); setAnuncio(`La etapa ${nombreEtapa} fue reordenada.`); }}
-                eliminar={() => eliminarConConfirmacion(nombreEtapa, 'También se eliminarán sus categorías e indicadores.', () => cambiarEtapas(eliminarEtapaRubrica(datos.etapas, etapa.claveLocal)), 'agregar-etapa-rubrica')} />
+
             </header>
 
             <div className="rubrica-completa-categories">
@@ -595,12 +624,16 @@ export default function PaginaNuevaRubrica() {
               })}
               <button id={`agregar-categoria-${etapa.claveLocal}`} className="button button-outline button-sm" type="button" disabled={!puedeCrear || guardando} onClick={() => { const etapas = agregarCategoriaRubrica(datos.etapas, etapa.claveLocal); cambiarEtapas(etapas); const nueva = etapas.find(({ claveLocal }) => claveLocal === etapa.claveLocal).categorias.at(-1); requestAnimationFrame(() => document.getElementById(`categoria-${nueva.claveLocal}`)?.focus()); }}><Plus size={15} /> Agregar categoría a {nombreEtapa}</button>
             </div>
-          </article>;
+            </details>
+              <BotonesOrden etiqueta={nombreEtapa} indice={indiceEtapa} longitud={datos.etapas.length} bloqueado={!puedeCrear || guardando}
+                mover={(direccion) => { cambiarEtapas(moverElementoRubrica(datos.etapas, indiceEtapa, direccion)); setAnuncio(`La etapa ${nombreEtapa} fue reordenada.`); }}
+                eliminar={() => eliminarConConfirmacion(nombreEtapa, 'También se eliminarán sus categorías e indicadores.', () => cambiarEtapas(eliminarEtapaRubrica(datos.etapas, etapa.claveLocal)), 'agregar-etapa-rubrica')} />
+          </div>;
         })}
       </section>
 
       <section className="rubrica-completa-section" aria-labelledby="rubrica-completa-resumen">
-        <div className="rubrica-completa-section-heading"><span className="section-kicker">D. Revisión</span><h2 id="rubrica-completa-resumen">Resumen de ponderaciones</h2></div>
+        <div className="rubrica-completa-section-heading"><h2 id="rubrica-completa-resumen">Resumen de ponderaciones</h2></div>
         <div className="rubrica-completa-summary" role="list">
           {datos.etapas.map((etapa, indice) => {
             const resumen = resumenes[indice];
@@ -611,12 +644,25 @@ export default function PaginaNuevaRubrica() {
           La nota final se expresa sobre {datos.escalaFinal ?? 10} y cada etapa pesa {modoEsquema === ESQUEMA_CALIFICACION.PORCENTAJES ? 'el porcentaje indicado' : 'según lo que vale'}
           {pesos ? <>: {datos.etapas.map((etapa, indice) => `${etapa.nombre.trim() || `Etapa ${indice + 1}`} ${pesos[indice].toLocaleString('es-EC', { maximumFractionDigits: 2 })} %`).join(' · ')}.</> : '.'}
         </p>}
+        <p className="rubrica-completa-nota-final">
+          <strong>Vigencia</strong>{' '}
+          {carrerasElegidas.filter(({ id }) => seleccionCarreras[id]?.vigente).map(({ nombre }) => nombre).join(', ') || 'Sin vigencia seleccionada'}
+        </p>
         {errores.length > 0 && <div className="rubrica-completa-errors" role="alert" aria-labelledby="rubrica-completa-errors-title"><h3 id="rubrica-completa-errors-title" tabIndex={-1}>Revise estos campos antes de guardar</h3><ul>{errores.map((error, indice) => <li key={`${error.campo}-${indice}`}>{error.mensaje}</li>)}</ul></div>}
       </section>
 
       <footer className="rubrica-completa-footer">
         {conflicto && <span role="status">Los cambios escritos se conservan; actualice el contexto antes de reintentar.</span>}
+        {mostrarSubir && <button className="button button-outline rubrica-completa-subir" type="button"
+          onClick={() => desplazarHasta(0)}><ArrowUp size={17} /> Subir</button>}
         <button className="button button-outline" type="button" disabled={guardando} onClick={cancelar}>Cancelar</button>
+        {puedeCrear && <BotonPdf etiqueta="Vista previa PDF (abre en otra pestaña)"
+          disabled={guardando || importando}
+          obtenerPdf={() => obtenerPdfVistaPreviaRubrica(datos,
+            datos.subtituloModalidad?.trim().replace(/^modalidad\s+/i, '') || versionBase?.modalidad
+            || contexto.catalogos.modalidades.find(({ id }) => id === datos.modalidadId)?.nombre || '')}>
+          <Eye size={17} /> Vista previa
+        </BotonPdf>}
         {puedeCrear && <button className="button button-primary" type="submit" disabled={guardando || importando || actualizando || conflicto || (clonandoVersion && !versionBase)}><Save size={17} /> {guardando ? 'Guardando…' : importacion ? 'Guardar borrador' : clonandoVersion ? 'Crear nueva versión' : 'Guardar rúbrica'}</button>}
       </footer>
     </form>}

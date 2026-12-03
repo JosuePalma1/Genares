@@ -16,6 +16,8 @@ export function FormularioRubricaComparativa({
   rubrica,
   etapaId = 'ORAL',
   mostrarObservaciones = true,
+  mostrarCabecera = true,
+  estudianteActivo,
   estudiantes,
   formularios,
   estados,
@@ -28,14 +30,14 @@ export function FormularioRubricaComparativa({
 
   return (
     <div className="rubrica-formulario rubrica-comparativa-form">
-      <header className="rubrica-form-heading">
+      {mostrarCabecera && <header className="rubrica-form-heading">
         <div>
           <span className="page-eyebrow">{String(etapa?.codigo ?? 'PARTE II').replaceAll('_', ' ')}{etapa?.porcentaje ? ` · ${etapa.porcentaje} %` : ''}</span>
           <h2>{etapa?.nombre ?? 'Sustentación del proyecto'}</h2>
           {mostrarObservaciones && <p>Cada indicador se muestra una vez. Registre valores y observaciones independientes para cada estudiante.</p>}
         </div>
         <strong className="rubrica-comparativa-maximo">Máximo {formatearCalificacion(maximo)} por estudiante</strong>
-      </header>
+      </header>}
 
       <div className="rubrica-categoria-list">
         {categorias.map((categoria) => (
@@ -71,7 +73,9 @@ export function FormularioRubricaComparativa({
                       const errorId = `${inputId}-error`;
 
                       return (
-                        <div className={`rubrica-estudiante-control ${cerrado ? 'is-read-only' : ''} ${incompleto ? 'has-validation-error' : ''}`} key={estudiante.id}>
+                        <div className={`rubrica-estudiante-control ${cerrado ? 'is-read-only' : ''} ${incompleto ? 'has-validation-error' : ''}`}
+                          data-inactivo-movil={estudianteActivo && estudiante.id !== estudianteActivo ? 'true' : undefined}
+                          key={estudiante.id}>
                           <div className="rubrica-estudiante-control-heading">
                             <div>
                               <span>Estudiante {String.fromCharCode(65 + studentIndex)}</span>

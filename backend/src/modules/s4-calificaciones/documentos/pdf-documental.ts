@@ -27,7 +27,7 @@ export function puntos(valor: string | null | undefined): string {
 
 /** Título de cada parte, como en la plantilla: «REVISIÓN PROYECTO ESCRITO (50%) 5 PUNTOS». */
 function tituloParte(nombreEtapa: string, maximo: string, porcentaje: string | null | undefined): string {
-  return `${nombreEtapa.toUpperCase()}${porcentaje ? ` (${puntos(porcentaje)}%)` : ''} ${puntos(maximo)} PUNTOS`;
+  return `${nombreEtapa.toUpperCase()}${porcentaje ? ` (${puntos(porcentaje)}%)` : ''}${maximo ? ` ${puntos(maximo)} PUNTOS` : ''}`;
 }
 
 /**
