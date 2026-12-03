@@ -33,6 +33,7 @@ export function FormularioRubrica({
   preservarPrecision = false,
   nombreParaRueda,
   mostrarEtiquetaCerrada = true,
+  mostrarCabecera = true,
 }) {
   const categorias = etapa
     ? obtenerCategoriasEtapa(rubrica, etapa)
@@ -65,7 +66,7 @@ export function FormularioRubrica({
 
   return (
     <div className={`rubrica-formulario ${readOnly ? 'is-read-only' : ''} ${className}`.trim()}>
-      <header className="rubrica-form-heading">
+      {mostrarCabecera && <header className="rubrica-form-heading">
         <div>
           <span className="page-eyebrow">{copy.eyebrow}</span>
           <h2>{copy.titulo}</h2>
@@ -77,7 +78,7 @@ export function FormularioRubrica({
             Cerrada
           </InsigniaEstado>
         )}
-      </header>
+      </header>}
 
       <div className="rubrica-categoria-list">
         {categorias.map((categoria) => {
@@ -127,7 +128,7 @@ export function FormularioRubrica({
                             type="number"
                             min="0"
                             max={indicador.maximo}
-                            step={preservarPrecision ? "any" : "0.01"}
+                            step="0.01"
                             inputMode="decimal"
                             value={currentScore}
                             readOnly={readOnly || guardadoEnCurso || bloqueoEdicion}

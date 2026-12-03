@@ -21,6 +21,9 @@ interface IdentidadProceso {
   procesoId: string;
   asignacionId: string;
   tema: string;
+  modalidad?: string | null;
+  encabezadoInstitucional?: string | null;
+  subtituloModalidad?: string | null;
   idVersionRubrica: string;
   versionRubrica: string;
   escalaFinal: number;
@@ -35,6 +38,8 @@ export interface EtapaMer {
   kind: string;
   codigo: string;
   nombre: string;
+  tituloPresentacion?: string | null;
+  etiquetaParte?: string | null;
   orden: number;
   porcentaje: string | null;
   calificacionMaxima: string | null;
@@ -55,6 +60,9 @@ export const CONSULTA_PROCESO_EXPEDIENTE = `
       WHERE ps.id_proceso_evaluacion=p.id AND pe.estado_registro=1 AND ps.estado_registro=1 AND ps.estado<>'CANCELADA'
       GROUP BY pe.id_estudiante HAVING count(*)=1) AS "estudiantesConSesion",
     COALESCE(to_jsonb(p)->>'redondeo_final','HALF_UP') AS "redondeoFinal", p.id AS "procesoId", a.id AS "asignacionId", t.titulo AS "tema",
+         modalidad.nombre AS modalidad,
+         to_jsonb(vr)->>'encabezado_institucional' AS "encabezadoInstitucional",
+         to_jsonb(vr)->>'subtitulo_modalidad' AS "subtituloModalidad",
          p.id_version_rubrica AS "idVersionRubrica", vr.version AS "versionRubrica", vr.escala_final AS "escalaFinal",
          -- Paso 1 §3.1: el estado del trabajo se calcula desde los datos, como en Trabajos e Inicio.
          estado_calculado.estado AS "estadoProceso",
@@ -63,6 +71,7 @@ export const CONSULTA_PROCESO_EXPEDIENTE = `
            AND has_column_privilege('s4.evaluaciones', 'cerrada_en', 'UPDATE') AS "permisoCierre"
   FROM s2.asignacion_tema a
   JOIN gen.tema t ON t.id = a.tema_id
+  LEFT JOIN gen.modalidad modalidad ON modalidad.id = t.modalidad_id
   JOIN s4.procesos_evaluacion p ON p.asignacion_tema_id = a.id
   JOIN s4.versiones_rubrica vr ON vr.id = p.id_version_rubrica AND vr.estado_registro = 1
   JOIN s4.rubricas r ON r.id = vr.id_rubrica AND r.estado_registro = 1
@@ -147,8 +156,10 @@ export class EvaluacionesMerService {
   private async obtenerEtapas(versionId: string, db: Pick<DataSource, 'query'> = this.db) {
     const [etapas, categorias, indicadores] = await Promise.all([
       db.query<EtapaMer[]>(`SELECT id, kind, scope, codigo, nombre, descripcion, orden, porcentaje,
+          to_jsonb(er)->>'titulo_presentacion' AS "tituloPresentacion",
+          to_jsonb(er)->>'etiqueta_parte' AS "etiquetaParte",
           calificacion_maxima AS "calificacionMaxima", estado_registro AS "estadoRegistro"
-        FROM s4.etapas_rubrica WHERE id_version_rubrica = $1 ORDER BY orden, id`, [versionId]),
+        FROM s4.etapas_rubrica er WHERE id_version_rubrica = $1 ORDER BY orden, id`, [versionId]),
       db.query<{ id: string; idEtapaRubrica: string; estadoRegistro: 0 | 1 }[]>(`SELECT id, id_etapa_rubrica AS "idEtapaRubrica", codigo, nombre, orden,
           calificacion_maxima AS "calificacionMaxima", estado_registro AS "estadoRegistro"
         FROM s4.categorias_rubrica WHERE id_version_rubrica = $1 ORDER BY orden, id`, [versionId]),

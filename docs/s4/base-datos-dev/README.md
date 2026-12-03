@@ -8,7 +8,7 @@ Scripts para crear desde cero la base local `genares_integrado_dev` con el MER u
 
 | Archivo | Contenido | ¿Se puede repetir? |
 | --- | --- | --- |
-| `instalacion_inicial_dev.sql` | Esquemas, las 80 tablas, claves foráneas y reglas de integración S2–S3–S4. | **No.** Solo en una base vacía. |
+| `instalacion_inicial_dev.sql` | Esquemas, tablas, claves foráneas, reglas de integración S2–S3–S4 y campos de presentación de rúbricas por versión y etapa. | **No.** Solo en una base vacía. |
 | `001_catalogos_y_personas_dev.sql` | Carreras, modalidad, período, roles, personas, usuarios, docentes y estudiantes. | Sí. |
 | `002_integracion_s2_s3_s4_dev.sql` | Tema, bina e individual de S2; tribunal de S3; **rúbrica vigente de Proyecto Integrador** (versión `V1`, 5 + 5, copiada de la plantilla oficial) y procesos de S4. | Solo antes de instalar la retención de S4 (ver abajo). |
 | `003_escenarios_evaluaciones_cronograma_dev.sql` | Evaluaciones escritas cerradas y dos sustentaciones en aulas distintas. | Solo antes de instalar la retención de S4 (ver abajo). |
@@ -30,6 +30,8 @@ Ejecuta todo como `postgres`, conectado a una base **nueva** llamada `genares_in
    ALTER ROLE genares WITH PASSWORD 'tu-contraseña-local';
    ```
 6. Los scripts de S4 de `backend/fixtures`, empezando por `s4-escalas-calificacion.sql`, en el orden del [README principal](../../../README.md#scripts-sql-de-backendfixtures): permisos, retención/auditoría y verificación.
+
+Para actualizar una base existente con los campos de presentación de rúbricas, usa [`s4-presentacion-rubricas.sql`](../../../backend/fixtures/s4-presentacion-rubricas.sql). El esquema de una instalación desde cero ya incluye esos campos.
 
 Los permisos se reparten así: `004` da el acceso básico y `backend/fixtures` agrega las escrituras de rúbricas, cronograma y actas, y la retención. Juntos reproducen exactamente los permisos con los que funciona la base local.
 

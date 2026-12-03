@@ -1,16 +1,14 @@
-import { ConvocatoriasTrabajo } from '../components/ConvocatoriasTrabajo';
-import ReemplazoEtapa from '../components/ReemplazoEtapa';
+import { BotonSubirPagina, usarDesplazamientoPagina } from '../components/DesplazamientoPagina';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Link, useParams, useSearchParams } from 'react-router-dom';
-import { BookOpenCheck, CheckCircle2, CloudUpload, RefreshCw, ShieldAlert, UserRound } from 'lucide-react';
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { BookOpenCheck, CloudUpload, RefreshCw, ShieldAlert, UserRound } from 'lucide-react';
 import { AlertaInstitucional, BotonVolver, EncabezadoPagina, EstadoVacio } from '../components/interfaz';
 import { FormularioRubricaComparativa } from '../components/FormularioRubricaComparativa';
 import { FormularioRubrica } from '../components/FormularioRubrica';
 import { DialogoGenares } from '../components/dialogos';
 import { ResumenCierreEvaluacion } from '../components/ResumenCierreEvaluacion';
 import { usarAdvertenciaCambiosSinGuardar } from '../../domain/cambiosSinGuardar';
-import { etiquetaEstadoTrabajo } from '../../domain/seguimientoAcademico';
-import { estadoAcademicoLegible } from '../../domain/etiquetasAcademicas';
+import { origenConsultaValido } from '../../domain/navegacionRetorno';
 import { adaptarEtapaRubricaMer, obtenerCalificacionesEditables, obtenerObservacionesEditables } from '../../domain/adaptacionRubricaMer';
 import { cerrarEvaluacionOralMerDev, construirPuntajesOrales, guardarBorradorOralMerDev,
   obtenerEvaluacionesMerDev, validarPuntajesOrales } from '../services/evaluacionesMerDev';
@@ -81,10 +79,6 @@ function usarEvaluacionIndividual({ activo = true, asignacionId, tipo, etapa, in
     const valor = notas[id]?.score;
     return valor != null && String(valor).trim() !== '';
   });
-  const resultadoEstudiante = datos?.consolidados?.find(({ idEstudiante }) => idEstudiante === estudiante?.id);
-  const consolidado = resultadoEstudiante?.total;
-  // La nota se expresa en la escala de la versión de rúbrica (10, 20 o 100), no en un 10 fijo.
-  const escalaConsolidado = resultadoEstudiante?.resultadoFinal?.calificacionMaxima ?? Number(datos?.escalaFinal ?? 10).toFixed(2);
 
   useEffect(() => {
     if (!claveRespaldo || (cambiado && contextoCargado === claveRespaldo)) return;
@@ -146,6 +140,81 @@ function usarEvaluacionIndividual({ activo = true, asignacionId, tipo, etapa, in
     return () => { clearTimeout(inicial); clearInterval(reintento); };
   }, [editable, contextoCargado, claveRespaldo, redDisponible, estadoLocal, notas]);
 
+  async function consultarEvaluacionActual() {
+    const actual = await obtenerEvaluacionesMerDev(asignacionId);
+    return actual.evaluaciones.find((item) => item.idEtapaRubrica === etapa.id
+      && item.idAsignacionTribunal === evaluador.id && item.idEstudiante === idTitular);
+  }
+
+  async function recuperarEdicion() {
+    if (operacion.current || sinConexion || estadoLocal !== ESTADO_LOCAL.CONFLICTO) return;
+    operacion.current = true;
+    try {
+      const remota = await consultarEvaluacionActual();
+      const puedeConservarLocal = editable && (!remota || remota.estado === 'BORRADOR');
+      const notasServidor = armarNotas(indicadores, remota);
+      const comparacion = document.createElement('div');
+      comparacion.className = 'em-conflicto-comparacion';
+      const instrucciones = document.createElement('p');
+      instrucciones.textContent = puedeConservarLocal
+        ? 'Conservar mi borrador guarda tus valores locales en el servidor si la revisión sigue vigente. Usar el servidor elimina tu copia local y carga los valores del servidor. Cancelar conserva las dos copias.'
+        : 'La copia del servidor no se puede reemplazar. Usar el servidor elimina tu copia local y carga los valores guardados. Cancelar conserva las dos copias.';
+      comparacion.append(instrucciones);
+      const tabla = document.createElement('table');
+      const cabecera = tabla.createTHead().insertRow();
+      for (const titulo of ['Indicador', 'Tu copia local', `Servidor · revisión ${remota?.revision ?? 0}`]) {
+        const celda = document.createElement('th');
+        celda.scope = 'col';
+        celda.textContent = titulo;
+        cabecera.append(celda);
+      }
+      const cuerpo = tabla.createTBody();
+      indicadores.forEach((indicador, indice) => {
+        const local = notas[indicador.id] ?? {};
+        const servidor = notasServidor[indicador.id];
+        if (String(local.score ?? '') === servidor.score && (local.observation ?? '') === servidor.observation) return;
+        const fila = cuerpo.insertRow();
+        const etiqueta = document.createElement('th');
+        etiqueta.scope = 'row';
+        etiqueta.textContent = indicador.label || `Indicador ${indice + 1}`;
+        fila.append(etiqueta);
+        for (const copia of [local, servidor]) {
+          fila.insertCell().textContent = `${String(copia.score ?? '') || 'Sin nota'}\n${copia.observation || 'Sin observación'}`;
+        }
+      });
+      if (cuerpo.rows.length) comparacion.append(tabla);
+      else {
+        const mensaje = document.createElement('p');
+        mensaje.textContent = 'Las dos copias muestran las mismas notas y observaciones.';
+        comparacion.append(mensaje);
+      }
+      const respuesta = await DialogoGenares.fire({
+        icon: 'warning', title: 'Conflicto entre borradores', html: comparacion, width: 'min(52rem, 96vw)',
+        showConfirmButton: puedeConservarLocal, showDenyButton: true, showCancelButton: true, focusCancel: true,
+        confirmButtonText: 'Conservar mi borrador', denyButtonText: 'Usar el servidor', cancelButtonText: 'Cancelar',
+      });
+      if (respuesta.isDenied) {
+        descartarCambios();
+        setRecarga((actual) => actual + 1);
+        return;
+      }
+      if (!respuesta.isConfirmed) return;
+      const revisionBase = Number(remota?.revision ?? 0);
+      if (!guardarBorrador(claveRespaldo, { revisionBase, notas, estado: ESTADO_LOCAL.LOCAL, idOperacion: globalThis.crypto?.randomUUID?.() })) {
+        setAviso({ tipo: 'error', texto: 'No se pudo actualizar la copia local. La evaluación sigue protegida.' });
+        return;
+      }
+      revisionBaseLocal.current = revisionBase;
+      setRevision(revisionBase);
+      setEstadoLocal(ESTADO_LOCAL.LOCAL);
+      setAviso(null);
+    } catch {
+      setAviso({ tipo: 'error', texto: 'No se pudo consultar la revisión del servidor. Tu borrador local se conserva.' });
+    } finally {
+      operacion.current = false;
+    }
+  }
+
   async function guardar(cerrar = false, confirmado = false) {
     if (!editable || operacion.current || contextoCargado !== claveRespaldo
       || estadoLocal === ESTADO_LOCAL.CONFLICTO || !indicadores.length
@@ -161,10 +230,10 @@ function usarEvaluacionIndividual({ activo = true, asignacionId, tipo, etapa, in
         if (!datos.puedeCerrarEvaluaciones || !completo) return;
         const respuesta = confirmado ? { isConfirmed: true } : await DialogoGenares.fire({
           icon: 'warning',
-          title: tipo === 'ORAL' || etapa.kind === 'PERSONALIZADA' ? '¿Terminar de calificar?' : '¿Cerrar la evaluación escrita?',
+          title: tipo === 'ORAL' ? '¿Terminar de calificar?' : '¿Confirmar nota?',
           text: `${tipo === 'ORAL' ? estudiante.nombre : datos.tema} · ${etapa.nombre} · ${evaluador.nombre}. Revisa el total antes de cerrar: ${sumarCalificaciones(calificaciones, indicadores).toFixed(2)} / ${maximoEtapa(rubricaFormulario, etapa.id).toFixed(2)}. El formulario quedará en solo lectura.`,
           showCancelButton: true,
-          confirmButtonText: tipo === 'ORAL' ? 'Terminar de calificar' : 'Cerrar evaluación',
+          confirmButtonText: tipo === 'ORAL' ? 'Terminar de calificar' : 'Confirmar nota',
           cancelButtonText: 'Seguir editando',
         });
         if (!respuesta.isConfirmed) return;
@@ -187,11 +256,10 @@ function usarEvaluacionIndividual({ activo = true, asignacionId, tipo, etapa, in
       } else {
         const resultado = await sincronizarBorrador({
           registro: { revisionBase, notas, idOperacion: registro?.idOperacion },
-          enviar: enviarPuntajes,
+          enviar: async () => { guardada = await enviarPuntajes(); },
           consultarEvaluacion: async () => {
-            const actual = await obtenerEvaluacionesMerDev(asignacionId);
-            return actual.evaluaciones.find((item) => item.idEtapaRubrica === etapa.id
-              && item.idAsignacionTribunal === evaluador.id && item.idEstudiante === idTitular);
+            guardada = await consultarEvaluacionActual();
+            return guardada;
           },
           esErrorConexion: esErrorDeConexion,
         });
@@ -211,6 +279,11 @@ function usarEvaluacionIndividual({ activo = true, asignacionId, tipo, etapa, in
         }
       }
       registrarResultado(null);
+      if (!cerrar && Number.isInteger(guardada?.revision)) {
+        revisionBaseLocal.current = guardada.revision;
+        setRevision(guardada.revision);
+        setGuardadoServidor(true);
+      }
       if (leerBorrador(claveRespaldo)?.actualizadoEn === registro?.actualizadoEn) {
         eliminarBorrador(claveRespaldo);
         setEstadoLocal(null);
@@ -218,7 +291,7 @@ function usarEvaluacionIndividual({ activo = true, asignacionId, tipo, etapa, in
         setAvisoRespaldo('');
       }
       setAviso({ tipo: 'exito', texto: cerrar
-        ? 'Evaluación cerrada.' : 'Borrador guardado en PostgreSQL.' });
+        ? 'Evaluación cerrada.' : 'Borrador guardado.' });
       setRecarga((actual) => actual + 1);
       return cerrar ? guardada : true;
     } catch (error) {
@@ -230,12 +303,24 @@ function usarEvaluacionIndividual({ activo = true, asignacionId, tipo, etapa, in
   guardarRef.current = guardar;
   const sincronizacion = etiquetaSincronizacion({ estadoLocal, guardadoServidor, revision, sinConexion });
 
-  return { evaluacion, revision, editable, bloqueadoSinSesion, guardando, estadoLocal, cambiado, completo, cerrado, avisoRespaldo, aviso, sincronizacion, revisionBaseLocal, descartarCambios, guardar, seleccionNoDisponible, calificaciones, observaciones, cambiarNota, contextoCargado, claveRespaldo, confirmarCambio, consolidado, escalaConsolidado, estudiante, resultadoEstudiante };
+  return { evaluacion, revision, editable, bloqueadoSinSesion, guardando, estadoLocal, cambiado, completo, cerrado, avisoRespaldo, aviso, sincronizacion, revisionBaseLocal, descartarCambios, guardar, recuperarEdicion, seleccionNoDisponible, calificaciones, observaciones, cambiarNota, contextoCargado, claveRespaldo, confirmarCambio, estudiante };
 }
 
-function AccionesEvaluacion({ modelo, etiqueta, cierreSecundario, indicadores, subtotalEscrito, redDisponible, datos, sinConexion, estado, evaluador, setRecarga }) {
-  const { evaluacion, revision, editable, guardando, estadoLocal, cambiado, completo, cerrado, avisoRespaldo, aviso, sincronizacion, revisionBaseLocal, descartarCambios, guardar, seleccionNoDisponible } = modelo;
+function AccionesEvaluacion({ modelo, etiqueta, cierreSecundario, indicadores, subtotalEscrito, redDisponible, datos, sinConexion, estado, evaluador }) {
+  const { evaluacion, revision, editable, guardando, estadoLocal, cambiado, completo, cerrado, avisoRespaldo, aviso, sincronizacion, guardar, seleccionNoDisponible } = modelo;
   const estadoGuardado = guardando ? 'Sincronizando con el servidor…' : sincronizacion.texto;
+  const hayCambiosPendientes = Boolean(cambiado || estadoLocal);
+  async function guardarDesdeBoton() {
+    const confirmado = !hayCambiosPendientes || await guardar();
+    void DialogoGenares.fire({
+      toast: true, position: 'top-end', timer: confirmado ? 2500 : 5000,
+      showConfirmButton: false, showCloseButton: !confirmado,
+      icon: confirmado ? 'success' : 'warning',
+      title: confirmado ? 'Guardado' : 'Guardado sin confirmar',
+      text: !hayCambiosPendientes ? 'No hay cambios pendientes de guardar.'
+        : confirmado ? 'Tu borrador se guardó en el servidor.' : 'Revisa el estado del borrador para continuar.',
+    });
+  }
   return <>
             <div className={subtotalEscrito ? 'em-acciones em-barra-escrita' : 'em-acciones'}>
               {subtotalEscrito ? <div className="em-barra-estado">
@@ -244,11 +329,13 @@ function AccionesEvaluacion({ modelo, etiqueta, cierreSecundario, indicadores, s
                 {datos.puedeCerrarEvaluaciones && !cerrado && !completo && <p>Completa los indicadores para cerrar.</p>}
               </div> : <span>Estado: <strong>{evaluacion?.estado ?? 'Sin borrador'}</strong> · Revisión {revision}</span>}
               <div className="em-botones">
-                <button className={etiqueta === 'oral' ? "button button-outline" : "button button-primary"} type="button" onClick={() => void guardar()} disabled={!editable || guardando || (!estadoLocal && !cambiado) || !redDisponible || estadoLocal === ESTADO_LOCAL.CONFLICTO || indicadores.length === 0}>
-                  <CloudUpload size={17}/>{guardando ? 'Guardando…' : etiqueta === 'oral' ? 'Guardar como borrador' : 'Guardar borrador'}</button>
-                {!cierreSecundario && datos.puedeCerrarEvaluaciones && !cerrado && <button className={etiqueta === 'oral' ? "button button-primary" : "button button-outline"} type="button"
+                {estadoLocal === ESTADO_LOCAL.CONFLICTO && <button className="button button-outline" type="button"
+                  disabled={sinConexion} onClick={() => void modelo.recuperarEdicion()}>Revisar conflicto</button>}
+                <button className="button button-outline" type="button" onClick={() => void guardarDesdeBoton()} disabled={!editable || guardando || (hayCambiosPendientes && !redDisponible) || estadoLocal === ESTADO_LOCAL.CONFLICTO || indicadores.length === 0}>
+                  <CloudUpload size={17} aria-hidden="true" />{guardando ? 'Guardando…' : 'Guardar borrador'}</button>
+                {!cierreSecundario && datos.puedeCerrarEvaluaciones && !cerrado && <button className="button button-primary" type="button"
                   disabled={!editable || guardando || !completo || sinConexion || estado.desdeCopia || estadoLocal === ESTADO_LOCAL.CONFLICTO} onClick={() => void guardar(true)}>
-                  {etiqueta === 'oral' ? 'Terminar de calificar' : 'Cerrar evaluación'}
+                  {etiqueta === 'oral' ? 'Terminar de calificar' : 'Confirmar nota'}
                 </button>}
               </div>
             </div>
@@ -262,16 +349,10 @@ function AccionesEvaluacion({ modelo, etiqueta, cierreSecundario, indicadores, s
             {!subtotalEscrito && <p className="em-pendiente" role="status">{estadoGuardado}</p>}
             {editable && (sinConexion || estado.desdeCopia) && <p>Conéctate para enviar el cierre definitivo de la evaluación.</p>}
             {seleccionNoDisponible && <p role="alert">El borrador seleccionado requiere una etapa, estudiante o evaluador que no está disponible con esta cuenta.</p>}
-            {estadoLocal === ESTADO_LOCAL.CONFLICTO && <p role="alert">
-              {cerrado ? 'Esta evaluación ya está cerrada en el servidor.'
-                : `El servidor tiene una versión distinta. Revisión local de origen: ${revisionBaseLocal.current}. Revisión del servidor: ${revision}.`}
-            </p>}
-            {estadoLocal === ESTADO_LOCAL.CONFLICTO && <button className="button button-outline" type="button"
-              disabled={sinConexion} onClick={() => {
-                if (!window.confirm('¿Eliminar el borrador de este dispositivo y cargar la versión del servidor?')) return;
-                descartarCambios();
-                setRecarga((actual) => actual + 1);
-              }}>Descartar copia local y recargar</button>}
+            {estadoLocal === ESTADO_LOCAL.CONFLICTO && <AlertaInstitucional tono="warning" titulo="Conflicto de borradores">
+              {cerrado ? 'La evaluación está cerrada en el servidor. Puedes revisar qué quedó en tu copia local.'
+                : 'La edición está en pausa. Revisa las diferencias y elige qué versión conservar.'}
+            </AlertaInstitucional>}
             {avisoRespaldo && <p className="em-ayuda" role="status">{avisoRespaldo}</p>}
             {aviso && <p className={aviso.tipo === 'error' ? 'em-error' : 'em-exito'} role="status">{aviso.texto}</p>}
   </>;
@@ -279,10 +360,14 @@ function AccionesEvaluacion({ modelo, etiqueta, cierreSecundario, indicadores, s
 
 function EvaluacionIntegrada({ tipo = 'ORAL', etapaInicial, evaluadorInicial }) {
   const { asignacionId, idEstudiante } = useParams();
+  const navegar = useNavigate();
   const [parametros] = useSearchParams();
   const independiente = parametros.get('vista') === 'independiente';
+  const { mostrarSubir, desplazarHasta } = usarDesplazamientoPagina();
   const [estado, setEstado] = useState({ status: 'cargando', datos: null, error: null });
   const [recarga, setRecarga] = useState(0);
+  const [actualizando, setActualizando] = useState(false);
+  const actualizacionManual = useRef(null);
   const [etapaId, setEtapaId] = useState(etapaInicial);
   const [estudianteId, setEstudianteId] = useState('');
   const [evaluadorId, setEvaluadorId] = useState(evaluadorInicial);
@@ -291,6 +376,18 @@ function EvaluacionIntegrada({ tipo = 'ORAL', etapaInicial, evaluadorInicial }) 
 
   useEffect(() => {
     const abort = new AbortController();
+    function avisarActualizacion(confirmada) {
+      if (actualizacionManual.current !== asignacionId) return;
+      actualizacionManual.current = null;
+      setActualizando(false);
+      void DialogoGenares.fire({
+        toast: true, position: 'top-end', timer: confirmada ? 2500 : 5000,
+        showConfirmButton: false, showCloseButton: !confirmada,
+        icon: confirmada ? 'success' : 'warning',
+        title: confirmada ? 'Actualizado' : 'No se pudo actualizar',
+        text: confirmada ? 'Se consultó la versión vigente del servidor.' : 'No se pudo consultar la versión del servidor.',
+      });
+    }
     setEstado((previo) => estadoAlConsultarExpediente(previo, asignacionId));
     obtenerEvaluacionesMerDev(asignacionId, { signal: abort.signal })
       .then((datos) => {
@@ -298,6 +395,7 @@ function EvaluacionIntegrada({ tipo = 'ORAL', etapaInicial, evaluadorInicial }) 
         registrarResultado(null);
         guardarExpediente(asignacionId, datos);
         setEstado({ status: 'listo', datos, error: null, asignacionId });
+        avisarActualizacion(true);
       })
       .catch((error) => {
         if (abort.signal.aborted) return;
@@ -305,6 +403,7 @@ function EvaluacionIntegrada({ tipo = 'ORAL', etapaInicial, evaluadorInicial }) 
         const copia = esErrorDeConexion(error) || !redDisponible ? leerExpediente(asignacionId) : null;
         setEstado(copia ? { status: 'listo', datos: copia.datos, desdeCopia: true, asignacionId }
           : { status: 'error', datos: null, error, asignacionId });
+        avisarActualizacion(false);
       });
     return () => abort.abort();
   }, [asignacionId, recarga, redDisponible, registrarResultado]);
@@ -326,27 +425,67 @@ function EvaluacionIntegrada({ tipo = 'ORAL', etapaInicial, evaluadorInicial }) 
   const modelos = bina ? [primero, segundo] : [primero];
   const porEstudiante = Object.fromEntries(modelos.map((m) => [m.estudiante?.id, m]));
   const confirmarCambio = () => modelos.every((m) => m.confirmarCambio());
-  async function confirmarSalida() {
-    const borradores = modelos.filter((modelo) => !modelo.cerrado && (modelo.cambiado || modelo.estadoLocal));
+  const salidaAutorizada = useRef(false);
+  const modelosActuales = useRef(modelos);
+  modelosActuales.current = modelos;
+  const hayCambiosPendientes = modelos.some((modelo) => modelo.cambiado || modelo.estadoLocal || modelo.guardando);
+  useEffect(() => {
+    if (!hayCambiosPendientes) return undefined;
+    function advertirCierre(evento) {
+      if (salidaAutorizada.current) return;
+      evento.preventDefault();
+      evento.returnValue = '';
+    }
+    window.addEventListener('beforeunload', advertirCierre);
+    return () => window.removeEventListener('beforeunload', advertirCierre);
+  }, [hayCambiosPendientes]);
+
+  async function confirmarSalida(destino = independiente ? 'cerrar' : 'volver') {
+    if (actualizando || modelos.some((modelo) => modelo.guardando)) return false;
+    const borradores = modelos.filter((modelo) => modelo.cambiado || modelo.estadoLocal);
+    const conflicto = borradores.some((modelo) => modelo.estadoLocal === ESTADO_LOCAL.CONFLICTO);
+    const sinServidor = sinConexion || !redDisponible || estado.desdeCopia || estado.status === 'error';
+    const puedeEnviar = borradores.length > 0 && !conflicto && !sinServidor;
+    const cambiosEnRiesgo = borradores.some((modelo) => modelo.cambiado || !leerBorrador(modelo.claveRespaldo));
+    const accion = destino === 'expediente' ? 'El expediente se abrirá en esta pestaña.'
+      : destino === 'cerrar' ? 'La pestaña se cerrará.' : 'Regresarás a la pantalla anterior.';
+    const continuar = destino === 'expediente' ? 'Ir al expediente' : 'Salir';
+    const guardarYContinuar = destino === 'expediente' ? 'Guardar borrador e ir al expediente' : 'Guardar borrador y salir';
+    const avisoConexion = sinServidor
+      ? (destino === 'cerrar' ? ' El servidor no está disponible.' : ' La pantalla de destino podría no cargar mientras el servidor no esté disponible.')
+      : '';
+    let estadoSalida = modelos.some((modelo) => modelo.evaluacion)
+      ? 'Tus cambios están guardados.' : 'No hay cambios pendientes en esta pestaña.';
+    if (puedeEnviar) estadoSalida = 'Los cambios pendientes se guardarán como borrador antes de salir.';
+    else if (cambiosEnRiesgo) estadoSalida = 'Hay cambios cuya copia no pudo guardarse. Quédate en la evaluación para protegerlos.';
+    else if (conflicto) estadoSalida = 'Hay un conflicto pendiente. Tu borrador seguirá en este dispositivo y el servidor conservará su versión.';
+    else if (borradores.length) estadoSalida = 'Tu borrador está guardado en este dispositivo y todavía falta sincronizarlo con el servidor.';
     const respuesta = await DialogoGenares.fire({
-      icon: 'warning',
+      icon: borradores.length || sinServidor ? 'warning' : 'question',
       title: '¿Salir de la evaluación?',
-      text: borradores.length
-        ? 'Estás a punto de salir. Los cambios se guardarán como borrador antes de cerrar la pestaña.'
-        : 'Estás a punto de salir de la evaluación. La pestaña se cerrará.',
+      text: `Estás a punto de salir de la evaluación. ${accion} ${estadoSalida}${avisoConexion}`,
+      showConfirmButton: puedeEnviar || !cambiosEnRiesgo,
       showCancelButton: true,
-      confirmButtonText: borradores.length ? 'Guardar borrador y salir' : 'Salir',
+      focusCancel: true,
+      confirmButtonText: puedeEnviar ? guardarYContinuar : continuar,
       cancelButtonText: 'Seguir evaluando',
     });
     if (!respuesta.isConfirmed) return false;
-    for (const modelo of borradores) {
+    const porGuardar = puedeEnviar ? modelosActuales.current.filter((modelo) => modelo.cambiado || modelo.estadoLocal) : [];
+    for (const modelo of porGuardar) {
       if (!(await modelo.guardar())) {
         await DialogoGenares.fire({ icon: 'warning', title: 'No se confirmó el guardado del borrador',
           text: 'La pestaña seguirá abierta para que puedas revisar el estado del guardado.' });
         return false;
       }
     }
+    salidaAutorizada.current = true;
     return true;
+  }
+  async function irAlExpediente() {
+    if (!(await confirmarSalida('expediente'))) return;
+    const volver = origenConsultaValido(parametros.get('volver')) ?? '/mis-evaluaciones';
+    navegar(`/trabajos/${asignacionId}?${new URLSearchParams({ vista: 'independiente', volver })}`, { replace: true });
   }
   const { calificaciones, observaciones, cambiarNota, editable, contextoCargado, claveRespaldo, guardando, estadoLocal, cerrado } = primero;
 
@@ -416,28 +555,36 @@ function EvaluacionIntegrada({ tipo = 'ORAL', etapaInicial, evaluadorInicial }) 
       text: 'Revisa el estado de las evaluaciones y recarga la información antes de reintentar.' });
   }
 
-  const escritas = (datos?.evaluaciones ?? []).filter((e) =>
-    datos.etapas.some((etapaActual) => etapaActual.id === e.idEtapaRubrica && etapaActual.kind === 'ESCRITA'));
+  const detalleEtapa = etapa
+    ? [etapa.codigo, etapa.porcentaje == null ? null : `${Number(etapa.porcentaje)} %`].filter(Boolean).join(' · ')
+    : '';
+  const tituloEvaluacion = etapa?.tituloPresentacion || (etapa?.kind === 'PERSONALIZADA'
+    ? etapa.nombre
+    : tipo === 'ESCRITA' ? 'Revisión proyecto escrito' : 'Sustentación del proyecto');
+  const etiquetaParte = etapa?.etiquetaParte ?? (etapa && etapa.kind !== 'PERSONALIZADA'
+    ? `Parte ${['I', 'II', 'III', 'IV', 'V'][etapa.orden - 1] ?? etapa.orden}` : '');
+  const subtituloModalidad = datos?.subtituloModalidad || (datos?.modalidad ? `Modalidad ${datos.modalidad}` : '');
 
   return <div className="evaluaciones-mer-page">
-    <EncabezadoPagina title={tipo === 'ESCRITA' ? etapa?.nombre ?? 'Evaluación escrita' : 'Rúbrica y evaluación'}
+    <div className={`em-cabecera-sticky${independiente ? ' em-cabecera-independiente' : ''}`} id="em-inicio" tabIndex={-1}>
+    <EncabezadoPagina title={<>
+      {tituloEvaluacion}
+      {detalleEtapa && <span className="em-cabecera-detalle-etapa">{detalleEtapa}</span>}
+    </>}
       description={datos?.tema}
       breadcrumbs={tipo === 'ORAL' ? [{ etiqueta: 'Trabajos', to: '/trabajos' }, { etiqueta: 'Expediente', to: `/trabajos/${asignacionId}` }, 'Rúbrica y evaluación'] : undefined}
       actions={<><BotonVolver respaldo="/mis-evaluaciones" cerrarPestana={independiente}
-        antesDeVolver={independiente ? confirmarSalida : undefined}
-        disabled={independiente && modelos.some((modelo) => modelo.guardando)} /><details className="em-opciones">
-        <summary>Opciones</summary>
-        <Link to={`/trabajos/${asignacionId}`}>Ver expediente</Link>
-        <Link to={`/evaluaciones/${asignacionId}${tipo === 'ORAL' ? '/escrita' : ''}${independiente
-          ? `?${new URLSearchParams({ vista: 'independiente', volver: parametros.get('volver') ?? '/mis-evaluaciones' })}` : ''}`}>
-          {tipo === 'ORAL' ? 'Ver evaluación escrita' : 'Ver evaluación oral'}
-        </Link>
-        <button className="button button-outline" type="button" onClick={() => {
-          if (confirmarCambio()) setRecarga((actual) => actual + 1);
-        }}><RefreshCw size={16}/> Recargar</button>
-        {datos?.puedeGuardarBorradores && etapa && evaluador?.docente && <ReemplazoEtapa key={etapa.id + evaluador.docente}
-          asignacion={asignacionId} puesto={evaluador} etapa={etapa} confirmarCambio={confirmarCambio} actualizar={() => setRecarga(n => n + 1)} />}
-      </details></>} />
+        antesDeVolver={() => confirmarSalida()}
+        disabled={actualizando || modelos.some((modelo) => modelo.guardando)} />
+        <button className="button button-outline" type="button"
+          disabled={actualizando || estado.status === 'cargando' || modelos.some((modelo) => modelo.guardando)} onClick={() => {
+          if (!confirmarCambio()) return;
+          actualizacionManual.current = asignacionId;
+          setActualizando(true);
+          setRecarga((actual) => actual + 1);
+        }}><RefreshCw size={16} aria-hidden="true" /> {actualizando ? 'Actualizando…' : 'Actualizar'}</button>
+      </>} />
+    </div>
     {estado.desdeCopia && <p role="status">Expediente recuperado de este dispositivo. El cierre estará disponible al volver a consultar el servidor.</p>}
     {estado.status === 'cargando' && <div className="card" role="status">Consultando rúbrica y evaluaciones…</div>}
     {estado.status === 'error' && <AlertaInstitucional tono="danger" titulo="No se pudo cargar la rúbrica">{estado.error?.message ?? 'Error de consulta.'}</AlertaInstitucional>}
@@ -445,7 +592,13 @@ function EvaluacionIntegrada({ tipo = 'ORAL', etapaInicial, evaluadorInicial }) 
       resumen={resumenCierre} redDisponible={redDisponible} alCerrar={() => setResumenCierre(null)}
       alSiguiente={porEstudiante[resumenCierre.siguienteId]?.editable ? continuarConSiguiente : undefined} />}
     {estado.status === 'listo' && datos && <>
+      <div className="em-encabezado-institucional">
+        <strong>{datos.encabezadoInstitucional || 'Rúbrica de evaluación de trabajo de integración curricular'}</strong>
+        {subtituloModalidad && <span>{subtituloModalidad}</span>}
+        {etiquetaParte && <span>{etiquetaParte}</span>}
+      </div>
       <section className="card em-seccion">
+        <div className={tipo === 'ESCRITA' ? 'em-tarjeta-contexto' : undefined}>
         {tipo === 'ESCRITA' ? <div className="em-contexto-escrito">
           <h2><UserRound size={20}/> {datos.estudiantes.map(({ nombre }) => nombre).join(' / ') || 'Sin estudiantes registrados'}</h2>
           {datos.estudiantes.length > 1 && <p>La calificación escrita se aplica a ambos estudiantes.</p>}
@@ -455,7 +608,7 @@ function EvaluacionIntegrada({ tipo = 'ORAL', etapaInicial, evaluadorInicial }) 
             <select className="select" id="em-estudiante" value={estudiante?.id ?? ''} onChange={(e) => {
               if (confirmarCambio()) { setEstudianteId(e.target.value); }
             }}>{datos.estudiantes.map((e) => <option key={e.id} value={e.id}>{e.nombre}</option>)}</select></div>}
-          {evaluadoresEtapa.length === 1 ? <p className="em-ayuda">Evalúa {evaluador?.nombre}</p> : <div className="field"><label htmlFor="em-evaluador">Evaluador</label>
+          {evaluadoresEtapa.length === 1 ? <p className="em-evaluador-actual">Evalúa <strong>{evaluador?.nombre}</strong></p> : <div className="field"><label htmlFor="em-evaluador">Evaluador</label>
             <select className="select" id="em-evaluador" value={evaluador?.id ?? ''} onChange={(e) => {
               if (confirmarCambio()) { setEvaluadorId(e.target.value); }
             }}>{evaluadoresEtapa.map((e) => <option key={e.id} value={e.id}>{e.nombre}</option>)}</select></div>}
@@ -464,10 +617,14 @@ function EvaluacionIntegrada({ tipo = 'ORAL', etapaInicial, evaluadorInicial }) 
               if (confirmarCambio()) { setEtapaId(e.target.value); }
             }}>{etapasEditables.map((e) => <option key={e.id} value={e.id}>{e.nombre}</option>)}</select></div>}
         </div>
+        {tipo === 'ESCRITA' && etapa?.descripcion && <div className="em-contexto-escrito em-contexto-etapa">
+          <p>{etapa.descripcion}</p>
+        </div>}
+        </div>
         {etapa?.kind === 'ORAL' && modelos.every((m) => m.bloqueadoSinSesion) ?
           <EstadoVacio title="Sustentación sin programar" description="Programa la sustentación para habilitar la calificación oral." /> :
           !etapa ? <EstadoVacio title="Sin etapa" description="Esta rúbrica no tiene una etapa para esta evaluación."/> :
-          <form onSubmit={(evento) => { evento.preventDefault(); }} className={tipo === 'ORAL' ? 'em-form em-oral' : 'em-form em-escrita'}>
+          <form noValidate onSubmit={(evento) => { evento.preventDefault(); }} className={tipo === 'ORAL' ? 'em-form em-oral' : 'em-form em-escrita'}>
             {bina ? <FormularioRubricaComparativa rubrica={rubricaFormulario} etapaId={etapa.id} mostrarObservaciones={false}
               estudiantes={datos.estudiantes.map((e) => ({ ...e, nombres: e.nombre, apellidos: '' }))}
               formularios={porEstudiante}
@@ -491,6 +648,7 @@ function EvaluacionIntegrada({ tipo = 'ORAL', etapaInicial, evaluadorInicial }) 
               nombreParaRueda={tipo === 'ORAL' ? estudiante?.nombre : undefined}
               preservarPrecision
               mostrarEtiquetaCerrada={Boolean(cerrado)}
+              mostrarCabecera={tipo !== 'ESCRITA'}
               className="em-rubrica-formulario"
               idPrefix="em-mer-oral"
             />}
@@ -532,17 +690,6 @@ function EvaluacionIntegrada({ tipo = 'ORAL', etapaInicial, evaluadorInicial }) 
           </form>}
       </section>
       <details className="card em-seccion">
-        <summary>Datos del expediente y convocatorias</summary>
-      {!estado.desdeCopia && <ConvocatoriasTrabajo trabajo={asignacionId} />}
-      <section className="card em-ficha">
-        <div><span className="section-kicker">Rúbrica asignada · S4</span><h2>{datos.tema}</h2></div>
-        <dl><div><dt>Versión</dt><dd>{datos.versionRubrica}</dd></div>
-          <div><dt>Estado del trabajo</dt><dd>{etiquetaEstadoTrabajo(datos.estadoProceso)}</dd></div>
-          <div><dt>Etapas</dt><dd>{datos.etapas.length}</dd></div>
-          <div><dt>Evaluadores de S3</dt><dd>{datos.evaluadores.length}</dd></div></dl>
-      </section>
-      </details>
-      <details className="card em-seccion">
         <summary><BookOpenCheck size={20}/> Estructura de la rúbrica</summary>
         {datos.etapas.map((e) => <div className="em-etapa" key={e.id}>
           <strong>{e.nombre || e.kind} <small>· {e.scope === 'TRABAJO_COMPARTIDO' ? 'Compartida' : 'Individual'}</small></strong>
@@ -552,22 +699,11 @@ function EvaluacionIntegrada({ tipo = 'ORAL', etapaInicial, evaluadorInicial }) 
           </div>)}
         </div>)}
       </details>
-      <details className="card em-seccion">
-        <summary><CheckCircle2 size={20}/> Evaluaciones escritas existentes</summary>
-        <p className="em-ayuda">Se consultan desde S4; aquí no pueden editarse ni reabrirse.</p>
-        {escritas.length === 0 ? <EstadoVacio title="Sin evaluaciones escritas" description="No existen notas escritas para esta asignación." /> :
-          <div className="em-lista">{escritas.map((e) => <div key={e.id} className="em-fila">
-            <span>{(datos.evaluadoresTribunal ?? datos.evaluadores).find((v) => v.id === e.idAsignacionTribunal)?.nombre ?? 'Evaluador'}</span>
-            <strong>{e.total == null ? 'Pendiente' : `${e.total} puntos`}</strong><span>{estadoAcademicoLegible(e.estado)}</span>
-          </div>)}</div>}
-      </details>
-      {modelos.filter((m) => m.estudiante).map(({ estudiante, consolidado, escalaConsolidado, resultadoEstudiante }) => <section key={estudiante.id} className="card em-seccion">
-        <h2>Resultado consolidado de {estudiante.nombre}</h2>
-        {consolidado == null
-          ? <p>El resultado aparece cuando el tribunal completa y cierra todas las evaluaciones requeridas.</p>
-          : <p><strong>{consolidado} / {escalaConsolidado}</strong>{typeof resultadoEstudiante?.aprobado === 'boolean' && ` · ${resultadoEstudiante.aprobado ? 'Aprobado' : 'Reprobado'} · mínimo ${resultadoEstudiante.umbral}`}</p>}
-      </section>)}
-      <div className="em-volver"><Link className="button button-outline" to={`/trabajos/${asignacionId}`}>Volver al expediente</Link></div>
+      <div className="em-volver"><button className="button button-outline" type="button"
+        disabled={actualizando || modelos.some((modelo) => modelo.guardando)}
+        onClick={() => void irAlExpediente()}>Ir al expediente</button></div>
     </>}
+    <BotonSubirPagina visible={mostrarSubir} desplazarHasta={desplazarHasta}
+      idInicio="em-inicio" etiqueta="Subir al inicio de la evaluación" />
   </div>;
 }

@@ -18,6 +18,8 @@ Los valores `LOCAL_DEV_OPEN_ACCESS=true` y `ENABLE_INTEGRACION_DEV=true` habilit
 
 Ejecuta primero `backend/fixtures/s4-escalas-calificacion.sql` en pgAdmin como propietario del esquema S4. Convierte el umbral anterior a porcentaje y conserva las rúbricas y actas existentes sobre 10.
 
+En bases existentes, aplica también [s4-presentacion-rubricas.sql](../../../backend/fixtures/s4-presentacion-rubricas.sql) como propietario de S4 antes de usar el editor de rúbricas. Añade los campos de presentación a la versión y sus etapas.
+
 Para habilitar **Configuración general** en una base existente, ejecuta como propietario [configuracion-flujo.sql](../../../backend/fixtures/configuracion-flujo.sql) después del script de escalas. Se puede repetir. En una instalación nueva, las tablas y el disparador también están en el script inicial. Entra como superusuario en **Control → Configuración general** para publicar reglas o administrar permisos.
 
 En una base existente, ejecuta además estos scripts en pgAdmin como propietario, en este orden:

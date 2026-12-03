@@ -460,6 +460,27 @@ export default function PaginaNuevaRubrica() {
         </fieldset>
       </section>
 
+      <section className="rubrica-completa-section" aria-labelledby="rubrica-presentacion">
+        <div className="rubrica-completa-section-heading">
+          <h2 id="rubrica-presentacion">Presentación de la evaluación</h2>
+          <p>Ejemplo. «Revisión proyecto escrito» aparece en el banner. Debajo se lee «Rúbrica de evaluación de trabajo de integración curricular», «Modalidad Proyecto Integrador» y «Parte I». En la etapa oral puedes usar «Sustentación del proyecto» y «Parte II».</p>
+        </div>
+        <div className="field">
+          <label htmlFor="rubrica-encabezado-institucional">Encabezado institucional</label>
+          <input id="rubrica-encabezado-institucional" className="input" maxLength={240}
+            value={datos.encabezadoInstitucional ?? ''} disabled={!puedeCrear || guardando}
+            placeholder="Rúbrica de evaluación de trabajo de integración curricular"
+            onChange={(e) => cambiarDato('encabezadoInstitucional', e.target.value)} />
+        </div>
+        <div className="field">
+          <label htmlFor="rubrica-subtitulo-modalidad">Subtítulo de modalidad (opcional)</label>
+          <input id="rubrica-subtitulo-modalidad" className="input" maxLength={220}
+            value={datos.subtituloModalidad ?? ''} disabled={!puedeCrear || guardando}
+            placeholder="Modalidad Proyecto Integrador"
+            onChange={(e) => cambiarDato('subtituloModalidad', e.target.value)} />
+          <small>Si lo dejas vacío, se muestra la modalidad del trabajo.</small>
+        </div>
+      </section>
       <section className="rubrica-completa-section" aria-labelledby="rubrica-completa-esquema">
         <div className="rubrica-completa-section-heading"><span className="section-kicker">B. Esquema de calificación</span><h2 id="rubrica-completa-esquema">Cómo se calcula la nota final</h2><p>Indique primero cuánto vale cada parte y cómo se combinan. La nota final se expresa sobre {datos.escalaFinal ?? 10}.</p></div>
         <div className="rubrica-esquema-atajos" role="group" aria-label="Esquemas frecuentes">
@@ -513,6 +534,23 @@ export default function PaginaNuevaRubrica() {
               <span className="rubrica-stage-number" aria-hidden="true">{indiceEtapa + 1}</span>
               <div className="rubrica-completa-stage-fields">
                 <div className="field"><label htmlFor={`etapa-nombre-${etapa.claveLocal}`}>Nombre de etapa <span aria-hidden="true">*</span></label><input id={`etapa-nombre-${etapa.claveLocal}`} className="input" maxLength={220} value={etapa.nombre} disabled={!puedeCrear || guardando} aria-invalid={errores.some(({ campo }) => campo === `etapas.${indiceEtapa}.nombre`)} onChange={(e) => cambiarEtapas(cambiarEtapaRubrica(datos.etapas, etapa.claveLocal, { nombre: e.target.value }))} /></div>
+                <div className="field">
+                  <label htmlFor={`etapa-titulo-${etapa.claveLocal}`}>Título del banner (opcional)</label>
+                  <input id={`etapa-titulo-${etapa.claveLocal}`} className="input" maxLength={220}
+                    value={etapa.tituloPresentacion ?? ''} disabled={!puedeCrear || guardando}
+                    placeholder="Ej. Sustentación del proyecto"
+                    onChange={(e) => cambiarEtapas(cambiarEtapaRubrica(datos.etapas, etapa.claveLocal, { tituloPresentacion: e.target.value }))} />
+                </div>
+                <div className="field">
+                  <label htmlFor={`etapa-parte-${etapa.claveLocal}`}>Etiqueta de parte (opcional)</label>
+                  <input id={`etapa-parte-${etapa.claveLocal}`} className="input" maxLength={80}
+                    value={etapa.etiquetaParte ?? ''} disabled={!puedeCrear || guardando || etapa.etiquetaParte === ''}
+                    placeholder="Ej. Parte II"
+                    onChange={(e) => cambiarEtapas(cambiarEtapaRubrica(datos.etapas, etapa.claveLocal, { etiquetaParte: e.target.value || null }))} />
+                  <label><input type="checkbox" checked={etapa.etiquetaParte === ''} disabled={!puedeCrear || guardando}
+                    onChange={(e) => cambiarEtapas(cambiarEtapaRubrica(datos.etapas, etapa.claveLocal, { etiquetaParte: e.target.checked ? '' : null }))} /> Ocultar etiqueta de parte</label>
+                  <small>Sin una etiqueta propia, la parte de una etapa estándar sigue su orden en la rúbrica.</small>
+                </div>
                 <div className="field"><label htmlFor={`etapa-alcance-${etapa.claveLocal}`}>Ámbito de evaluación <span aria-hidden="true">*</span></label><select id={`etapa-alcance-${etapa.claveLocal}`} className="select" value={etapa.alcance} disabled={!puedeCrear || guardando} aria-invalid={errores.some(({ campo }) => campo === `etapas.${indiceEtapa}.alcance`)} onChange={(e) => cambiarEtapas(cambiarEtapaRubrica(datos.etapas, etapa.claveLocal, { alcance: e.target.value }))}><option value="">Seleccione un ámbito</option>{SCOPE_OPTIONS.map((opcion) => <option key={opcion.value} value={opcion.value}>{opcion.label}</option>)}</select></div>
                 <h3 id={`etapa-title-${etapa.claveLocal}`} className="sr-only">Etapa {indiceEtapa + 1}: {nombreEtapa}</h3>
               </div>

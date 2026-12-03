@@ -213,6 +213,8 @@ export class RubricasService {
           periodo,
           version: dto.version,
           escalaFinal: dto.escalaFinal,
+          encabezadoInstitucional: dto.encabezadoInstitucional,
+          subtituloModalidad: dto.subtituloModalidad,
           etapas,
           carreras: dto.carreras,
           actorId,
@@ -301,6 +303,8 @@ export class RubricasService {
           periodo,
           version: nombreVersion,
           escalaFinal,
+          encabezadoInstitucional: dto.encabezadoInstitucional === undefined ? versionBase?.encabezadoInstitucional : dto.encabezadoInstitucional,
+          subtituloModalidad: dto.subtituloModalidad === undefined ? versionBase?.subtituloModalidad : dto.subtituloModalidad,
           etapas,
           carreras: dto.carreras,
           actorId,
@@ -373,6 +377,8 @@ export class RubricasService {
           academicPeriod: periodo,
           version: versionNormalizada,
           escalaFinal: fuente?.escalaFinal ?? 10,
+          encabezadoInstitucional: fuente?.encabezadoInstitucional ?? null,
+          subtituloModalidad: fuente?.subtituloModalidad ?? null,
           estado: EstadoVersionRubrica.BORRADOR,
           revision: 1,
           activadoEn: null,
@@ -385,6 +391,8 @@ export class RubricasService {
           codigo: etapa.codigo,
           nombre: etapa.nombre,
           descripcion: etapa.descripcion,
+          tituloPresentacion: etapa.tituloPresentacion,
+          etiquetaParte: etapa.etiquetaParte,
           calificacionMaxima: etapa.calificacionMaxima,
           porcentaje: etapa.porcentaje,
           orden: etapa.orden,
@@ -659,6 +667,8 @@ export class RubricasService {
             codigo: etapa.codigo,
             nombre: etapa.nombre,
             descripcion: etapa.descripcion,
+            tituloPresentacion: etapa.tituloPresentacion,
+            etiquetaParte: etapa.etiquetaParte,
             calificacionMaxima: etapa.calificacionMaxima,
             porcentaje: etapa.porcentaje,
             orden: etapa.orden,
@@ -837,6 +847,8 @@ export class RubricasService {
         nombre: etapa.nombre,
         alcance: etapa.scope,
         descripcion: etapa.descripcion,
+        tituloPresentacion: etapa.tituloPresentacion,
+        etiquetaParte: etapa.etiquetaParte,
         orden: etapa.orden,
         categorias: categoriasDto,
         porcentaje: etapa.porcentaje,
@@ -853,6 +865,8 @@ export class RubricasService {
       periodo: PeriodoAcademico;
       version: string;
       escalaFinal?: number;
+      encabezadoInstitucional?: string | null;
+      subtituloModalidad?: string | null;
       etapas: EtapaRubricaNormalizada[];
       carreras: AsociacionCarreraRubricaDto[];
       actorId: string;
@@ -874,6 +888,8 @@ export class RubricasService {
       academicPeriod: contexto.periodo,
       version: nombreVersion,
       escalaFinal: contexto.escalaFinal ?? 10,
+      encabezadoInstitucional: contexto.encabezadoInstitucional?.trim() || null,
+      subtituloModalidad: contexto.subtituloModalidad?.trim() || null,
       estado: EstadoVersionRubrica.BORRADOR,
       revision: 1,
       activadoEn: null,
@@ -891,6 +907,8 @@ export class RubricasService {
         codigo: etapaDto.codigo.trim(),
         nombre: etapaDto.nombre.trim(),
         descripcion: etapaDto.descripcion?.trim() || null,
+        tituloPresentacion: etapaDto.tituloPresentacion?.trim() || null,
+        etiquetaParte: etapaDto.etiquetaParte?.trim() ?? null,
         // La etapa vale lo que suman sus categorías (5.00 en la rúbrica oficial 5 + 5).
         calificacionMaxima: etapaNormalizada.calificacionMaxima,
         // Esquema «porcentajes»: el peso elegido (o el de la versión base al copiar). Esquema «sumar puntos»: null,
@@ -1192,6 +1210,8 @@ export class RubricasService {
         codigo: etapa.codigo,
         nombre: etapa.nombre,
         descripcion: etapa.descripcion,
+        tituloPresentacion: etapa.tituloPresentacion,
+        etiquetaParte: etapa.etiquetaParte,
         calificacionMaxima: etapa.calificacionMaxima,
         porcentaje: etapa.porcentaje,
         orden: etapa.orden,
@@ -1247,6 +1267,8 @@ export class RubricasService {
       id: version.id,
       version: version.version,
       escalaFinal: version.escalaFinal ?? 10,
+      ...(version.encabezadoInstitucional == null ? {} : { encabezadoInstitucional: version.encabezadoInstitucional }),
+      ...(version.subtituloModalidad == null ? {} : { subtituloModalidad: version.subtituloModalidad }),
       revision: version.revision,
       estado: version.estado,
       estadoRegistro: version.estadoRegistro ?? 1,
@@ -1334,6 +1356,8 @@ export class RubricasService {
         codigo: etapa.codigo,
         nombre: etapa.nombre,
         descripcion: etapa.descripcion,
+        tituloPresentacion: etapa.tituloPresentacion,
+        etiquetaParte: etapa.etiquetaParte,
         calificacionMaxima: etapa.calificacionMaxima,
         porcentaje: etapa.porcentaje,
         orden: etapa.orden,

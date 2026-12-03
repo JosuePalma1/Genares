@@ -36,6 +36,13 @@ export class EtapaRubrica {
   @Column({ type: 'text', nullable: true })
   descripcion!: string | null;
 
+  @Column({ name: 'titulo_presentacion', type: 'text', nullable: true })
+  tituloPresentacion?: string | null;
+
+  @Column({ name: 'etiqueta_parte', type: 'text', nullable: true })
+  etiquetaParte?: string | null;
+
+
   @Column({ name: 'calificacion_maxima', type: 'numeric', precision: 5, scale: 2 })
   calificacionMaxima!: string;
 
