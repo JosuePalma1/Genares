@@ -1,4 +1,6 @@
+import DisenosRubrica from '../components/DisenosRubrica';
 import './configuracionGeneral.css';
+import TextosCalificacion from '../components/TextosCalificacion';
 import VistaPreviaFlujo from '../components/VistaPreviaFlujo';
 import PoliticaConvocatorias from '../components/PoliticaConvocatorias';
 import NumeracionActas from '../components/NumeracionActas';
@@ -247,6 +249,8 @@ export default function ConfiguracionGeneral() {
       />
       {aviso && <p role="status">{aviso}</p>}
       {config?.carrerasActas && <NumeracionActas carreras={config.carrerasActas} periodos={config.periodos} />}
+      {config?.puedePublicar && <TextosCalificacion />}
+      {config?.puedePublicar && <DisenosRubrica />}
       {config?.puedePublicar && <Umbral />}
       {config?.puedePublicar && <PoliticaConvocatorias />}
       {config && <section className="card" aria-labelledby="config-presentacion-rubricas">

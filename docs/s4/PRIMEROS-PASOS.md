@@ -27,52 +27,17 @@ Si GitHub te niega el acceso, pide permiso al dueño del repositorio.
 
 Todos los datos son inventados: no hay estudiantes ni docentes reales.
 
-En pgAdmin, conectado como el usuario `postgres`:
+1. En pgAdmin, crea una base vacía llamada `genares_integrado_dev`.
+2. Desde la raíz del repositorio, instala las dependencias del backend y ejecuta la instalación con las credenciales del administrador:
 
-1. Crea una base vacía llamada `genares_integrado_dev`.
-2. Ejecuta estos archivos de `docs/s4/base-datos-dev/`, en este orden:
-   1. `instalacion_inicial_dev.sql`: crea las tablas e incluye los campos de encabezado, subtítulo, título del banner y etiqueta de parte de las rúbricas. Ejecútalo con `psql` como explica el [README de esa carpeta](base-datos-dev/README.md).
-   2. `001_catalogos_y_personas_dev.sql`
-   3. `002_integracion_s2_s3_s4_dev.sql`
-   4. `003_escenarios_evaluaciones_cronograma_dev.sql`
-   5. `004_rol_aplicacion_genares_dev.sql`
-3. Ponle una contraseña al usuario que usa la aplicación:
-   ```sql
-   ALTER ROLE genares WITH PASSWORD 'elige-una-contraseña';
+   ```powershell
+   npm --prefix backend ci
+   node backend/migrations/s4-local.cjs instalar --datos-dev
    ```
-4. Ejecuta estos archivos de `backend/fixtures/`, en este orden:
-   1. `s4-escalas-calificacion.sql`: escala final de las rúbricas (10, 20 o 100) y nota mínima en porcentaje.
-   2. `permisos-consulta-mer.sql`
-   3. `permisos-operacion-s4.sql`
-   4. `s4-retencion-visibilidad-auditoria.sql`
-   5. `s4-correccion-calificaciones.sql`
-   6. `s4-sesion-evaluacion-oral.sql`
-   7. `s4-asignacion-rubrica-proceso.sql`
-   8. `s4-indices-rendimiento.sql`: recomendado, hace más rápidas las consultas.
-   9. `verificar-retencion-visibilidad-auditoria.sql`: solo comprueba que todo quedó bien; no cambia nada.
 
-**Si tu base ya estaba creada,** aplica los scripts que le falten antes de arrancar esta versión del backend:
+3. En pgAdmin, asigna una contraseña local al rol `genares`. Usa la misma en el paso 4.
 
-- [`s4-escalas-calificacion.sql`](../../backend/fixtures/s4-escalas-calificacion.sql) añade la escala final y convierte el umbral a porcentaje.
-- [`s4-presentacion-rubricas.sql`](../../backend/fixtures/s4-presentacion-rubricas.sql) añade los textos configurables a las versiones y etapas existentes. Ejecútalo como propietario del esquema S4. En una instalación desde cero con el SQL actualizado, esos campos ya vienen incluidos.
-
-**La rúbrica vigente ya viene cargada:** `002` crea la rúbrica oficial de Proyecto Integrador (versión V1: A–C en la parte escrita y D–E en la oral, 5 + 5 puntos) y la deja vigente.
-
-**Para una base ya creada o para la base integrada con S1, S2 y S3:**
-1. Abre `backend/fixtures/s4-rubrica-vigente-proyecto-integrador.sql`.
-2. Cambia solo el bloque PARÁMETROS: códigos de modalidad, período y carreras.
-3. Ejecútalo como `postgres`.
-
-El script:
-- crea la versión V1 en la rúbrica de esa modalidad;
-- la activa (la versión activa anterior pasa a archivada);
-- la deja vigente en cada carrera.
-
-Se puede repetir sin duplicar nada. Los trabajos que ya tenían rúbrica la conservan.
-
-**Opcional:** `s4-carga-volumen-dev.sql` añade 200 trabajos de prueba. Para quitarlos de las pantallas después, usa `s4-carga-volumen-dev-ocultar.sql`.
-
-**Si algo sale mal:** después del archivo de retención (el 3 del paso 4) no se pueden repetir `002` ni `003`. Lo más simple es borrar la base y empezar de nuevo.
+Si la base ya existe, usa `node backend/migrations/s4-local.cjs actualizar`. Consulta [cómo configurar la conexión de administrador](base-datos-dev/README.md#instalar-o-actualizar).
 
 ## 4. Configurar el backend
 

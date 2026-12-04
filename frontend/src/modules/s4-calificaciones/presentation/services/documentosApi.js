@@ -105,6 +105,9 @@ export function obtenerPdfVistaPreviaRubrica(datos, modalidad) {
   };
   const etapas = datos.etapas.map((etapa) => ({
     nombre: etapa.nombre,
+    alcance: etapa.alcance || undefined,
+    tituloPresentacion: etapa.tituloPresentacion,
+    etiquetaParte: etapa.etiquetaParte,
     porcentaje: datos.esquema?.modo === ESQUEMA_CALIFICACION.PORCENTAJES
       ? decimal(etapa.porcentaje) || undefined : undefined,
     categorias: etapa.categorias.map((categoria) => ({
@@ -118,6 +121,14 @@ export function obtenerPdfVistaPreviaRubrica(datos, modalidad) {
   return pedirPdf(`${API_BASE_URL}/rubricas/vista-previa/pdf`, undefined, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', 'X-Genares-Write-Intent': 'local-development' },
-    body: JSON.stringify({ etapas, modalidad, escalaFinal: datos.escalaFinal ?? 10 }),
+    body: JSON.stringify({ etapas, modalidad, encabezadoInstitucional: datos.encabezadoInstitucional, escalaFinal: datos.escalaFinal ?? 10 }),
+  });
+}
+
+export function obtenerPdfDisenoRubrica(diseno) {
+  return pedirPdf(`${API_BASE_URL}/configuracion-general/disenos-rubrica/vista-previa`, undefined, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'X-Genares-Write-Intent': 'local-development' },
+    body: JSON.stringify(diseno),
   });
 }

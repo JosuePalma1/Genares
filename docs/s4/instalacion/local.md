@@ -16,27 +16,13 @@ Edita `backend/.env` y reemplaza `DB_PASSWORD=REEMPLAZAR_LOCALMENTE` por la cont
 
 Los valores `LOCAL_DEV_OPEN_ACCESS=true` y `ENABLE_INTEGRACION_DEV=true` habilitan el flujo de pruebas local. Solo deben usarse en el equipo de desarrollo. El backend y Vite escuchan en loopback, y Vite limita también su proxy a un backend local.
 
-Ejecuta primero `backend/fixtures/s4-escalas-calificacion.sql` en pgAdmin como propietario del esquema S4. Convierte el umbral anterior a porcentaje y conserva las rúbricas y actas existentes sobre 10.
-
-En bases existentes, aplica también [s4-presentacion-rubricas.sql](../../../backend/fixtures/s4-presentacion-rubricas.sql) como propietario de S4 antes de usar el editor de rúbricas. Añade los campos de presentación a la versión y sus etapas.
-
-Para habilitar **Configuración general** en una base existente, ejecuta como propietario [configuracion-flujo.sql](../../../backend/fixtures/configuracion-flujo.sql) después del script de escalas. Se puede repetir. En una instalación nueva, las tablas y el disparador también están en el script inicial. Entra como superusuario en **Control → Configuración general** para publicar reglas o administrar permisos.
-
-En una base existente, ejecuta además estos scripts en pgAdmin como propietario, en este orden:
-
-1. [convocatorias-individuales.sql](../../../backend/fixtures/convocatorias-individuales.sql)
-2. [excepciones-programacion.sql](../../../backend/fixtures/excepciones-programacion.sql)
-3. [reemplazos-correcciones.sql](../../../backend/fixtures/reemplazos-correcciones.sql)
-4. [oral-sin-sustentacion.sql](../../../backend/fixtures/oral-sin-sustentacion.sql), después de instalar el vínculo de evaluaciones orales con el cronograma.
-5. [s4-horario-programacion.sql](../../../backend/fixtures/s4-horario-programacion.sql), para publicar los límites de fecha y hora del Cronograma.
+Para preparar el esquema y sus permisos, sigue los [comandos de instalación y actualización local](../base-datos-dev/README.md#instalar-o-actualizar). Una base existente se actualiza con `node backend/migrations/s4-local.cjs actualizar`.
 
 Cada proceso conserva la versión de flujo, el umbral y el redondeo asignados. La publicación puede limitarse por carrera, modalidad y período. Los permisos por rol se aplican a las siguientes peticiones de la demo dentro del ámbito del usuario. En **Solicitudes**, quien puede autorizar correcciones puede consultar resultados reprobados y registrar la continuidad individual en un período posterior. El registro de continuidad conserva la nota y el umbral del intento.
 
-Si el rol `genares` aún no tiene los permisos del MER, ejecuta manualmente `backend/fixtures/permisos-consulta-mer.sql` y `backend/fixtures/permisos-operacion-s4.sql` desde pgAdmin como `postgres`, conectado a `genares_integrado_dev`. Estos scripts aplican permisos e inicializan el valor local de nota mínima; no alteran las tablas académicas de S1, S2 o S3.
-
 ## Persistencia de revisiones de cohortes
 
-En una base existente, el propietario del esquema S4 debe ejecutar [revisiones-cohortes.sql](../../../backend/src/modules/s4-calificaciones/seguimiento/revisiones-cohortes.sql) en `genares_integrado_dev`. El script crea la tabla de revisiones y concede al rol `genares` permisos de consulta e inserción. Después, reinicia el backend para habilitar la API de revisiones del reporte.
+La actualización local incluye la tabla de revisiones y sus permisos. El servidor confirma el acceso antes de habilitar la carga.
 
 La decisión se recupera al cargar un Excel que contenga una coincidencia única de cédula y período de ingreso. Si falta la tabla o la API no responde, el reporte conserva la consulta del archivo e indica que el guardado y la recuperación están pendientes.
 

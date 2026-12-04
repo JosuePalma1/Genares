@@ -1,5 +1,6 @@
 .evaluaciones-api-page { display: grid; gap: 1.25rem; min-width: 0; }
 .evaluaciones-api-page .page-header { align-items: flex-start; }
+.evaluaciones-api-page > .mis-evaluaciones-encabezado { margin-bottom: 0; }
 .evaluaciones-api-card { min-width: 0; padding: clamp(1rem, 2vw, 1.5rem); border: 1px solid #d5dfe8; border-bottom: 3px solid #c8d5e1; border-radius: 1rem; background: var(--surface, #fff); box-shadow: none; }
 .evaluaciones-api-card h2 { margin: 0; font-size: 1.1rem; }
 .evaluaciones-api-card > p { color: var(--text-muted, #617067); }

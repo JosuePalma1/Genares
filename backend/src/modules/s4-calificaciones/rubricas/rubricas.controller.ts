@@ -1,3 +1,5 @@
+import { DataSource } from 'typeorm';
+import { consultarTextosCalificacion } from '../configuracion/textos-calificacion';
 import {
   BadRequestException,
   Body,
@@ -31,7 +33,7 @@ import { RubricasService } from './rubricas.service';
 
 @Controller({ path: 'rubricas', version: '1' })
 export class RubricasController {
-  constructor(private readonly rubricas: RubricasService) {}
+  constructor(private readonly rubricas: RubricasService, private readonly db: DataSource) {}
 
   @Get()
   @RequiereCapacidades('rubricas:leer')
@@ -43,6 +45,12 @@ export class RubricasController {
   @RequiereCapacidades('rubricas:leer')
   listarCatalogos() {
     return this.rubricas.listarCatalogos();
+  }
+
+  @Get('textos-calificacion')
+  @RequiereCapacidades('rubricas:leer')
+  textosCalificacion() {
+    return consultarTextosCalificacion(this.db);
   }
 
   @Get('capacidades')

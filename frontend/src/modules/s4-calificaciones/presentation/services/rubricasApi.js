@@ -16,6 +16,14 @@ import {
 } from '../../infrastructure/repositories/rubricasEscritura';
 import { getJsonApi, postJsonApi, putJsonApi } from './clienteHttp';
 
+export function consultarTextosCalificacion({ signal } = {}) {
+  return getJsonApi('/rubricas/textos-calificacion', { signal });
+}
+
+export function guardarTextosCalificacion(textos) {
+  return postJsonApi('/configuracion-general/textos-calificacion', textos);
+}
+
 export async function cargarDefinicionesRubricasApi({ solicitarJson = getJsonApi } = {}) {
   return adaptarListadoRubricasApi(await solicitarJson('/rubricas'));
 }

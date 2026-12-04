@@ -19,6 +19,19 @@ Usa la base local de desarrollo, expedientes ficticios y los [usuarios de prueba
 | D-05 · Importación de rúbricas | En **Rúbricas → Nueva rúbrica**, carga la [plantilla Word](Plantillas-documentos/RUBRICA%20DEFENSA%20TRABAJO%20IC%205%20PUNTOS.docx) y su [equivalente PDF](Plantillas-documentos/RUBRICA%20DEFENSA%20TRABAJO%20IC%205%20PUNTOS.pdf). Revisa los máximos, completa los campos académicos y guarda una versión de prueba. Prueba además un PDF sin texto seleccionable. | Ambos formatos cargan 2 etapas, 5 categorías y 15 indicadores con las mismas ponderaciones. El archivo sin texto genera un aviso y conserva el editor. La rúbrica revisada queda como borrador y su vigencia se decide después. |
 | D-06 · Programación masiva | Con más de 100 trabajos habilitados de varias carreras, genera una propuesta con varias salas y modifica una fecha, hora o sala. Pulsa **Cambiar jornada** y elige **Seguir editando**. Excluye una fila, ocupa un horario propuesto desde otra sesión y guarda la selección. Repite el cambio de jornada y elige **Descartar cambios**. | La propuesta respeta las reservas y los cupos. Seguir editando conserva los ajustes y selecciones. Al guardar se validan nuevamente los cruces, las filas viables se guardan y la que entra en conflicto conserva su motivo en el borrador. Descartar cambios devuelve a la configuración de la jornada. |
 
+
+## Nueva rúbrica
+
+Ejecuta primero NR-01 y NR-02. Usa datos de prueba para asignar vigencias y calificar.
+
+| Prueba | Acción | Resultado esperado |
+| --- | --- | --- |
+| NR-01 · Word oficial y vista previa | Importa la plantilla Word de D-05. Abre **Vista previa** y compara ambos encabezados con el original. | Aparecen Escrita y Oral, en el orden del Word, con 5 puntos por etapa y las categorías e indicadores correspondientes. En la primera página, **Modalidad Proyecto Integrador Parte I** queda en una línea. En la segunda, la modalidad y **Parte II** quedan en líneas separadas. |
+| NR-02 · Borrador, vigencia e historial | Guarda la importación como borrador y localízala en el catálogo. Activa esa versión solo para una carrera. Consulta la otra carrera y un expediente que ya tenga versión fijada. | El borrador aparece en el catálogo. La vigencia cambia solo para la carrera, modalidad y período elegidos. La otra carrera conserva su vigencia y el expediente conserva la versión con la que fue asignado. |
+| NR-03 · Escala personalizada | Configura 35 como escala predeterminada. Crea, guarda y vuelve a abrir una rúbrica sobre 35. Genera su PDF y consulta el resultado de una evaluación de prueba. Restaura la escala predeterminada al terminar. | El editor, el PDF y el resultado muestran la nota sobre 35. La versión guardada conserva esa escala tras restaurar el valor predeterminado. |
+| NR-04 · Zoom y nombres largos | A 200 % de zoom, expande una etapa con nombre largo. Recorre sus campos y accede a **Cancelar**, **Vista previa** y **Guardar** en la barra inferior. | El nombre, el ámbito y el total siguen accesibles sin desbordar la tarjeta. Las tres acciones siguen visibles y se pueden usar. |
+
+
 ## Aceptación de Mis evaluaciones
 
 Estos casos quedan pendientes de ejecución. Empieza por ME-01 con una bina ficticia.

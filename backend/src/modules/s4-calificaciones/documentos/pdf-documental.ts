@@ -1,3 +1,4 @@
+import type { DisenoRubrica, DisenoRubricaDto } from './diseno-rubrica';
 import { rubricaDocumental, DatosDocumentales } from './modelo-documental';
 import { PLANTILLAS } from './plantillas-institucionales';
 import { notaAprobada, notaMinimaEnEscala } from './reglas-acta';
@@ -45,10 +46,12 @@ const tituloCategoria = (etiqueta: string, maximo: string) =>
 
 /** Contenido de la rúbrica en PDF, en el orden y con los textos de la plantilla oficial. */
 export interface RubricaPdf {
+  encabezadoInstitucional?: string | null;
+  disenoPdf?: DisenoRubrica | null;
   modalidad: string;
   trabajo: string; estudiante: string; tutor: string;
   partes: Array<{
-    numero: string; titulo: string;
+    numero: string; titulo: string; etiquetaParte?: string | null;
     categorias: Array<{ titulo: string; filas: Array<{ texto: string; valor: string; nota: string }>; sumatoria: { valor: string; nota: string } }>;
   }>;
   resumen: { filas: Array<{ texto: string; valor: string; nota: string }>; final: { valor: string; nota: string } };
@@ -57,9 +60,12 @@ export interface RubricaPdf {
 /** Estructura de una versión de rúbrica tal como la devuelve RubricasService (solo lo visible). */
 export interface VersionRubricaEnBlanco {
   escalaFinal?: number;
+  encabezadoInstitucional?: string | null;
+  disenoPdf?: DisenoRubrica | null;
   modalidad: string;
   etapas: Array<{
     nombre: string; calificacionMaxima: string; porcentaje?: string | null;
+    tituloPresentacion?: string | null; etiquetaParte?: string | null;
     categorias: Array<{ nombre: string; calificacionMaxima: string; indicadores: Array<{ label: string; descripcion?: string | null; calificacionMaxima: string }> }>;
   }>;
 }
@@ -74,7 +80,8 @@ export function camposRubricaEnBlanco(datos: VersionRubricaEnBlanco): RubricaPdf
   const pesos = porcentajes(datos.etapas.map((etapa) => ({ porcentaje: etapa.porcentaje, maximo: etapa.calificacionMaxima })));
   const partes = datos.etapas.map((etapa, index) => ({
     numero: romano(index + 1),
-    titulo: tituloParte(etapa.nombre, etapa.calificacionMaxima, pesos[index]),
+    etiquetaParte: etapa.etiquetaParte,
+    titulo: tituloParte(etapa.tituloPresentacion || etapa.nombre, etapa.calificacionMaxima, pesos[index]),
     categorias: etapa.categorias.map((categoria) => {
       const etiqueta = `${letra(ordenCategoria++)}. ${categoria.nombre}`;
       resumen.push({ texto: etiqueta, valor: categoria.calificacionMaxima, nota: '' });
@@ -85,7 +92,7 @@ export function camposRubricaEnBlanco(datos: VersionRubricaEnBlanco): RubricaPdf
       };
     }),
   }));
-  return { modalidad: datos.modalidad.toUpperCase(), trabajo: '', estudiante: '', tutor: '', partes, resumen: { filas: resumen, final: { valor: (datos.escalaFinal ?? 10).toFixed(2), nota: '' } } };
+  return { disenoPdf: datos.disenoPdf, encabezadoInstitucional: datos.encabezadoInstitucional, modalidad: datos.modalidad.toUpperCase(), trabajo: '', estudiante: '', tutor: '', partes, resumen: { filas: resumen, final: { valor: (datos.escalaFinal ?? 10).toFixed(2), nota: '' } } };
 }
 
 /**
@@ -100,7 +107,8 @@ export function camposRubrica(modelo: ReturnType<typeof rubricaDocumental>): Rub
     const cerrada = etapa.estado === 'CERRADA';
     return {
       numero: romano(index + 1),
-      titulo: tituloParte(etapa.nombre, etapa.maximo, pesos[index]),
+      etiquetaParte: etapa.etiquetaParte,
+      titulo: tituloParte(etapa.tituloPresentacion || etapa.nombre, etapa.maximo, pesos[index]),
       categorias: etapa.categorias.map((categoria) => {
         const etiqueta = `${letra(ordenCategoria++)}. ${categoria.nombre}`;
         const subtotal = cerrada ? categoria.subtotal ?? '' : '';
@@ -114,11 +122,30 @@ export function camposRubrica(modelo: ReturnType<typeof rubricaDocumental>): Rub
     };
   });
   return {
-    modalidad: (modelo.trabajo.modalidad ?? '').toUpperCase(),
+    disenoPdf: modelo.rubrica.disenoPdf,
+    encabezadoInstitucional: modelo.rubrica.encabezadoInstitucional,
+    modalidad: (modelo.rubrica.subtituloModalidad || modelo.trabajo.modalidad || '').toUpperCase(),
     trabajo: modelo.trabajo.titulo ?? '', estudiante: nombre(modelo.estudiante), tutor: nombre(modelo.tutor),
     partes,
     resumen: { filas: resumen, final: { valor: (modelo.rubrica.escalaFinal ?? 10).toFixed(2), nota: modelo.resultadoEvaluador?.calificacion ?? '' } },
   };
+}
+
+export function pdfMuestraDisenoRubrica(diseno: DisenoRubricaDto): Promise<Buffer> {
+  const categorias = (nombre: string, cantidad: number) => [{
+    nombre, calificacionMaxima: '5.00',
+    indicadores: Array.from({ length: cantidad }, (_, i) => ({
+      label: String(i + 1), descripcion: 'Describe el criterio y justifica la valoración con evidencia del proyecto.',
+      calificacionMaxima: i === cantidad - 1 ? '5.00' : '0.00',
+    })),
+  }];
+  return dibujarRubricaPdf(camposRubricaEnBlanco({
+    disenoPdf: { ...diseno, version: 0 }, modalidad: 'Proyecto Integrador',
+    etapas: [
+      { nombre: 'Revisión proyecto escrito', calificacionMaxima: '5.00', porcentaje: '50', categorias: categorias('Proyecto escrito', 24) },
+      { nombre: 'Sustentación del proyecto', calificacionMaxima: '5.00', porcentaje: '50', categorias: categorias('Defensa oral', 2) },
+    ],
+  }), 'Vista previa del diseño de rúbrica');
 }
 
 export function pdfRubrica(modelo: ReturnType<typeof rubricaDocumental>): Promise<Buffer> {

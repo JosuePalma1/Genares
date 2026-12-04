@@ -112,7 +112,7 @@ export class SimularFlujoDto extends PublicarFlujoDto {
   @IsOptional() @IsUUID('loose') modalidadEjemplo?: string;
   @IsOptional() @IsUUID('loose') periodoEjemplo?: string;
   @Matches(/^(?:0|[1-9]\d{0,2})(?:\.\d{1,8})?$/) nota!: string;
-  @IsInt() @Min(1) @Max(100) escala!: number;
+  @IsInt() @Min(1) @Max(999) escala!: number;
   @IsIn(rolesFlujo) rol!: string;
 }
 export class DecisionPasoDto {

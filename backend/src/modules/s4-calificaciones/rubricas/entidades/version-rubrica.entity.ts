@@ -1,3 +1,4 @@
+import type { DisenoRubrica } from '../../documentos/diseno-rubrica';
 import {
   Column,
   CreateDateColumn,
@@ -39,6 +40,9 @@ export class VersionRubrica {
 
   @Column({ name: 'escala_final', type: 'smallint', default: 10 })
   escalaFinal!: number;
+
+  @Column({ name: 'diseno_pdf', type: 'jsonb', nullable: true })
+  disenoPdf?: DisenoRubrica | null;
 
   @Column({ name: 'encabezado_institucional', type: 'text', nullable: true })
   encabezadoInstitucional?: string | null;
