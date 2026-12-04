@@ -1,3 +1,4 @@
+import { leerPlantillaRubrica, MARCA_PLANTILLA_RUBRICA } from '../../domain/plantillaRubrica';
 import { columnasRubrica, esTotalTablaRubrica, interpretarFilasRubrica } from '../../domain/importarRubrica';
 
 const MAXIMO_ARCHIVO = 10 * 1024 * 1024;
@@ -118,5 +119,7 @@ export async function importarRubricaArchivo(archivo, { signal } = {}) {
   signal?.throwIfAborted();
   const filas = extension === 'docx' ? await filasDocx(datos) : await filasPdf(datos, signal);
   signal?.throwIfAborted();
-  return interpretarFilasRubrica(filas);
+  return extension === 'docx' && filas.some((fila) => fila?.[0]?.trim() === MARCA_PLANTILLA_RUBRICA)
+    ? leerPlantillaRubrica(filas)
+    : interpretarFilasRubrica(filas);
 }

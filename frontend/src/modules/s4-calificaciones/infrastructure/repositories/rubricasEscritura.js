@@ -107,7 +107,7 @@ export function mapearCrearRubricaCompletaDto(datos) {
 
   // Esquema de calificación: «porcentajes» envía el peso de cada etapa; «sumar puntos» no envía ninguno.
   const escalaFinal = datos.escalaFinal ?? 10;
-  if (![10, 20, 100].includes(escalaFinal)) throw new ErrorMapeoEscrituraRubrica('Seleccione una escala final válida.');
+  if (!Number.isInteger(escalaFinal) || escalaFinal < 1 || escalaFinal > 999) throw new ErrorMapeoEscrituraRubrica('Seleccione una escala final válida.');
   const conPorcentajes = datos.esquema?.modo === 'PORCENTAJES';
   const codigosEtapa = new Set();
   let centesimasPartes = 0n;

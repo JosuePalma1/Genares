@@ -5,7 +5,6 @@ import {
   IsBoolean,
   IsDefined,
   IsEnum,
-  IsIn,
   IsInt,
   IsOptional,
   IsString,
@@ -176,6 +175,15 @@ class CategoriaVistaPreviaRubricaDto {
 }
 
 class EtapaVistaPreviaRubricaDto {
+  @IsOptional() @IsEnum(AlcanceEtapaRubrica)
+  alcance?: AlcanceEtapaRubrica;
+
+  @IsOptional() @IsString() @MaxLength(220)
+  tituloPresentacion?: string | null;
+
+  @IsOptional() @IsString() @MaxLength(80)
+  etiquetaParte?: string | null;
+
   @IsString()
   @MaxLength(220)
   nombre!: string;
@@ -192,11 +200,14 @@ class EtapaVistaPreviaRubricaDto {
 }
 
 export class VistaPreviaRubricaDto {
+  @IsOptional() @IsString() @MaxLength(240)
+  encabezadoInstitucional?: string | null;
+
   @IsString()
   @MaxLength(220)
   modalidad!: string;
 
-  @IsIn([10, 20, 100])
+  @IsInt() @Min(1) @Max(999)
   escalaFinal!: number;
 
   @IsArray()
@@ -213,7 +224,7 @@ export class CrearRubricaCompletaDto {
   subtituloModalidad?: string | null;
 
   @ValidateIf((_dto, valor) => valor !== undefined)
-  @IsIn([10, 20, 100])
+  @IsInt() @Min(1) @Max(999)
   escalaFinal?: number;
 
   @IsUUID('loose')
@@ -260,7 +271,7 @@ export class CrearVersionRubricaCompletaDto {
   subtituloModalidad?: string | null;
 
   @ValidateIf((_dto, valor) => valor !== undefined)
-  @IsIn([10, 20, 100])
+  @IsInt() @Min(1) @Max(999)
   escalaFinal?: number;
 
   @IsUUID('loose')

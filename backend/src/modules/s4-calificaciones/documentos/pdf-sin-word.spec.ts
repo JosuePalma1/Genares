@@ -3,7 +3,8 @@ import { camposPat01, camposPat04, pdfPat01, pdfPat04 } from './pdf-pat-04';
 import { dibujarActaPdf, rellenarActa } from './pdf-actas';
 import { fechaSustentacionActa, numeroEnLetras } from './reglas-acta';
 import { dibujarRubricaPdf } from './pdf-rubrica';
-import { camposRubricaEnBlanco } from './pdf-documental';
+import { camposRubricaEnBlanco, pdfMuestraDisenoRubrica } from './pdf-documental';
+import { DISENO_OFICIAL } from './diseno-rubrica';
 
 function datos(): DatosDocumentales {
   return {
@@ -74,6 +75,15 @@ describe('PDF generados con pdfkit, sin Word', () => {
       expect(paginas(pdf)).toBe(1);
     }
     await expect(dibujarActaPdf('PAT-04-F-017', [])).resolves.toBeInstanceOf(Buffer);
+  });
+
+  it('genera una muestra multipágina con un diseño personalizado', async () => {
+    const pdf = await pdfMuestraDisenoRubrica({
+      ...DISENO_OFICIAL, tipografia: 'Times', colorTexto: '#17324d', colorBordes: '#206644',
+      anchoTabla: 110, desplazamientoEncabezado: 12, repetirColumnas: true,
+    });
+    expect(pdf.subarray(0, 5).toString()).toBe('%PDF-');
+    expect(paginas(pdf)).toBeGreaterThan(2);
   });
 
   it('prepara la vista previa de una versión en blanco, con los textos de la plantilla y sin notas', async () => {

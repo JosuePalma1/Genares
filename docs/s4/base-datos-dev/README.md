@@ -14,26 +14,25 @@ Scripts para crear desde cero la base local `genares_integrado_dev` con el MER u
 | `003_escenarios_evaluaciones_cronograma_dev.sql` | Evaluaciones escritas cerradas y dos sustentaciones en aulas distintas. | Solo antes de instalar la retención de S4 (ver abajo). |
 | `004_rol_aplicacion_genares_dev.sql` | Rol de aplicación `genares` (sin contraseña) y su acceso básico: esquemas, lecturas y columnas de evaluaciones. | Sí. No modifica un rol existente. |
 
-## Orden de instalación
+## Instalar o actualizar
 
-Ejecuta todo como `postgres`, conectado a una base **nueva** llamada `genares_integrado_dev`.
+Desde la raíz del repositorio, instala las dependencias con `npm --prefix backend ci`. Crea una base vacía llamada `genares_integrado_dev` en PostgreSQL para una instalación nueva. Usa el rol administrador para ejecutar estos comandos. Puedes ajustar el host, puerto y usuario con `PGHOST`, `PGPORT` y `PGUSER`. Si PostgreSQL solicita contraseña, el comando la pide en la terminal sin mostrarla. Para ejecuciones no interactivas puedes configurar `PGPASSFILE`.
 
-1. `instalacion_inicial_dev.sql`. El archivo indica cómo ejecutarlo con `psql` en una sola transacción:
-   ```powershell
-   psql -X -v ON_ERROR_STOP=1 --single-transaction -U postgres -d genares_integrado_dev -f instalacion_inicial_dev.sql
-   ```
-2. `001_catalogos_y_personas_dev.sql`
-3. `002_integracion_s2_s3_s4_dev.sql`
-4. `003_escenarios_evaluaciones_cronograma_dev.sql`
-5. `004_rol_aplicacion_genares_dev.sql`. Después define la contraseña del rol, la misma de `DB_PASSWORD` en `backend/.env`:
-   ```sql
-   ALTER ROLE genares WITH PASSWORD 'tu-contraseña-local';
-   ```
-6. Los scripts de S4 de `backend/fixtures`, empezando por `s4-escalas-calificacion.sql`, en el orden del [README principal](../../../README.md#scripts-sql-de-backendfixtures): permisos, retención/auditoría y verificación.
+| Operación | Comando desde la raíz |
+| --- | --- |
+| Instalar el esquema en una base vacía | `node backend/migrations/s4-local.cjs instalar` |
+| Instalar con escenarios de prueba | `node backend/migrations/s4-local.cjs instalar --datos-dev` |
+| Actualizar la base local existente | `node backend/migrations/s4-local.cjs actualizar` |
 
-Para actualizar una base existente con los campos de presentación de rúbricas, usa [`s4-presentacion-rubricas.sql`](../../../backend/fixtures/s4-presentacion-rubricas.sql). El esquema de una instalación desde cero ya incluye esos campos.
+El primer comando de actualización aplica los parches históricos repetibles y los registra en `s4.migraciones_locales`. Las siguientes ejecuciones aplican solo los pendientes. Si falla un paso, se revierten los cambios y registros de esa ejecución. La actualización conserva los datos académicos existentes.
 
-Los permisos se reparten así: `004` da el acceso básico y `backend/fixtures` agrega las escrituras de rúbricas, cronograma y actas, y la retención. Juntos reproducen exactamente los permisos con los que funciona la base local.
+Tras una instalación nueva, define la contraseña del rol `genares` en PostgreSQL y usa esa misma contraseña en `backend/.env`.
+
+### Cambios de esquema nuevos
+
+Agrega un SQL numerado en [`backend/migrations/s4`](../../../backend/migrations/s4), con el siguiente número libre desde 019. El ejecutor abre la transacción y registra su aplicación. Los cambios posteriores a una migración publicada van en un archivo nuevo. Los datos de demostración se cargan de forma explícita con `--datos-dev`.
+
+Este ejecutor es para la base local. La adopción de estas migraciones en el servidor institucional requiere contrastarlas con el MER y los permisos de ese servidor.
 
 ## Detalles a tener en cuenta
 

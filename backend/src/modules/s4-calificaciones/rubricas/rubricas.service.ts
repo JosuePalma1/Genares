@@ -1,3 +1,5 @@
+import { consultarDisenosRubrica } from '../documentos/diseno-rubrica';
+import { consultarTextosCalificacion } from '../configuracion/textos-calificacion';
 import {
   BadRequestException,
   ConflictException,
@@ -16,7 +18,7 @@ import { EventoAuditoriaRubrica } from './entidades/evento-auditoria-rubrica.ent
 import { IndicadorRubrica } from './entidades/indicador-rubrica.entity';
 import { Rubrica } from './entidades/rubrica.entity';
 import { VersionRubrica } from './entidades/version-rubrica.entity';
-import { camposRubricaEnBlanco } from '../documentos/pdf-documental';
+import { camposRubricaEnBlanco, romano } from '../documentos/pdf-documental';
 import { dibujarRubricaPdf } from '../documentos/pdf-rubrica';
 import { ConsultarRubricasDto } from './dto/consultar-rubricas.dto';
 import { CrearRubricaDto } from './dto/crear-rubrica.dto';
@@ -150,7 +152,8 @@ export class RubricasService {
     actorId: string,
     correlationId: string | null,
   ): Promise<VersionRubricaCompletaDto> {
-    const etapas = normalizarEstructuraRubricaCompleta(dto.etapas, dto.escalaFinal);
+    const escalaFinal = dto.escalaFinal ?? (await consultarTextosCalificacion(this.dataSource)).escalaPredeterminada;
+    const etapas = normalizarEstructuraRubricaCompleta(dto.etapas, escalaFinal);
     this.validarCarrerasUnicas(dto.carreras.map(({ carreraId }) => carreraId));
     try {
       return await this.dataSource.transaction(async (manager) => {
@@ -213,7 +216,7 @@ export class RubricasService {
           modalidad,
           periodo,
           version: dto.version,
-          escalaFinal: dto.escalaFinal,
+          escalaFinal,
           encabezadoInstitucional: dto.encabezadoInstitucional,
           subtituloModalidad: dto.subtituloModalidad,
           etapas,
@@ -373,11 +376,13 @@ export class RubricasService {
           }) : [];
         }
 
+        const { disenos } = await consultarDisenosRubrica(manager);
         const version = await manager.getRepository(VersionRubrica).save({
           rubrica,
           academicPeriod: periodo,
           version: versionNormalizada,
           escalaFinal: fuente?.escalaFinal ?? 10,
+          disenoPdf: disenos[0].version ? disenos[0] : null,
           encabezadoInstitucional: fuente?.encabezadoInstitucional ?? null,
           subtituloModalidad: fuente?.subtituloModalidad ?? null,
           estado: EstadoVersionRubrica.BORRADOR,
@@ -883,14 +888,17 @@ export class RubricasService {
       .getOne();
     if (duplicada) throw new ConflictException('El identificador de versi\u00f3n ya existe en esta r\u00fabrica.');
 
+    const textos = await consultarTextosCalificacion(manager);
+    const { disenos } = await consultarDisenosRubrica(manager);
     const repositorioVersion = manager.getRepository(VersionRubrica);
     const versionBorrador: VersionRubrica = await repositorioVersion.save({
       rubrica: contexto.rubrica,
       academicPeriod: contexto.periodo,
       version: nombreVersion,
-      escalaFinal: contexto.escalaFinal ?? 10,
-      encabezadoInstitucional: contexto.encabezadoInstitucional?.trim() || null,
-      subtituloModalidad: contexto.subtituloModalidad?.trim() || null,
+      escalaFinal: contexto.escalaFinal ?? textos.escalaPredeterminada,
+      disenoPdf: disenos[0].version ? disenos[0] : null,
+      encabezadoInstitucional: contexto.encabezadoInstitucional?.trim() || textos.encabezado,
+      subtituloModalidad: contexto.subtituloModalidad?.trim() || `Modalidad ${contexto.modalidad.nombre}`,
       estado: EstadoVersionRubrica.BORRADOR,
       revision: 1,
       activadoEn: null,
@@ -908,8 +916,12 @@ export class RubricasService {
         codigo: etapaDto.codigo.trim(),
         nombre: etapaDto.nombre.trim(),
         descripcion: etapaDto.descripcion?.trim() || null,
-        tituloPresentacion: etapaDto.tituloPresentacion?.trim() || null,
-        etiquetaParte: etapaDto.etiquetaParte?.trim() ?? null,
+        tituloPresentacion: etapaDto.tituloPresentacion?.trim() || (
+          etapaDto.alcance === AlcanceEtapaRubrica.TRABAJO_COMPARTIDO ? textos.escrita : textos.oral
+        ),
+        etiquetaParte: etapaDto.etiquetaParte?.trim() ?? textos.formatoParte.replaceAll(
+          '{parte}', romano(etapaDto.orden),
+        ),
         // La etapa vale lo que suman sus categorías (5.00 en la rúbrica oficial 5 + 5).
         calificacionMaxima: etapaNormalizada.calificacionMaxima,
         // Esquema «porcentajes»: el peso elegido (o el de la versión base al copiar). Esquema «sumar puntos»: null,
@@ -1302,7 +1314,10 @@ export class RubricasService {
     });
   }
 
-  pdfVistaPrevia({ modalidad, escalaFinal, etapas }: VistaPreviaRubricaDto): Promise<Buffer> {
+  async pdfVistaPrevia({ modalidad, escalaFinal, etapas, encabezadoInstitucional }: VistaPreviaRubricaDto): Promise<Buffer> {
+    const [textos, { disenos }] = await Promise.all([
+      consultarTextosCalificacion(this.dataSource), consultarDisenosRubrica(this.dataSource),
+    ]);
     const sumar = (valores: string[]) => valores.some(Boolean)
       ? (valores.reduce((total, valor) => total + Math.round(Number(valor) * 100), 0) / 100).toFixed(2)
       : '';
@@ -1318,6 +1333,11 @@ export class RubricasService {
       }));
       return {
         nombre: etapa.nombre.trim() || `Etapa ${indice + 1}`,
+        tituloPresentacion: etapa.tituloPresentacion?.trim() || (
+          etapa.alcance === AlcanceEtapaRubrica.TRABAJO_COMPARTIDO ? textos.escrita
+            : etapa.alcance === AlcanceEtapaRubrica.ESTUDIANTE_INDIVIDUAL ? textos.oral : null
+        ),
+        etiquetaParte: etapa.etiquetaParte ?? textos.formatoParte.replaceAll('{parte}', romano(indice + 1)),
         porcentaje: etapa.porcentaje || null,
         calificacionMaxima: sumar(categorias.map(({ calificacionMaxima }) => calificacionMaxima)),
         categorias,
@@ -1325,6 +1345,8 @@ export class RubricasService {
     });
     return dibujarRubricaPdf(camposRubricaEnBlanco({
       modalidad,
+      disenoPdf: disenos[0],
+      encabezadoInstitucional: encabezadoInstitucional || textos.encabezado,
       escalaFinal,
       etapas: partes.length ? partes : [{ nombre: 'Vista previa', calificacionMaxima: '', categorias: [] }],
     }));
@@ -1338,7 +1360,13 @@ export class RubricasService {
     });
     if (!version) throw new NotFoundException('No existe la versión de rúbrica solicitada.');
     const etapas = await this.detalleEtapas(this.dataSource.manager, versionId);
-    return dibujarRubricaPdf(camposRubricaEnBlanco({ escalaFinal: version.escalaFinal, modalidad: version.rubrica.modalidad?.nombre ?? '', etapas }));
+    return dibujarRubricaPdf(camposRubricaEnBlanco({
+      escalaFinal: version.escalaFinal,
+      encabezadoInstitucional: version.encabezadoInstitucional,
+      disenoPdf: version.disenoPdf,
+      modalidad: version.subtituloModalidad || version.rubrica.modalidad?.nombre || '',
+      etapas,
+    }));
   }
 
   private async detalleEtapas(

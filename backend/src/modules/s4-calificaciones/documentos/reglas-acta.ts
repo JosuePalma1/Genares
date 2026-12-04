@@ -34,16 +34,16 @@ export function notaMinimaEnEscala(porcentaje: string, escala: number): string {
 
 export function notaEnLetras(valor: string, escala = 10): string {
   const centesimas = centesimasActa(valor, 'La calificación', escala);
-  const digitos = ['cero', 'uno', 'dos', 'tres', 'cuatro', 'cinco', 'seis', 'siete', 'ocho', 'nueve', 'diez'];
   const entero = Number(centesimas / 100n);
-  const hastaVeintinueve = [...digitos, 'once', 'doce', 'trece', 'catorce', 'quince', 'dieciséis',
-    'diecisiete', 'dieciocho', 'diecinueve', 'veinte', 'veintiuno', 'veintidós', 'veintitrés',
-    'veinticuatro', 'veinticinco', 'veintiséis', 'veintisiete', 'veintiocho', 'veintinueve'];
-  const decenas = ['', '', '', 'treinta', 'cuarenta', 'cincuenta', 'sesenta', 'setenta', 'ochenta', 'noventa'];
-  const unidad = entero % 10;
-  const letras = entero === 100 ? 'cien' : hastaVeintinueve[entero]
-    ?? [decenas[Math.floor(entero / 10)], unidad ? digitos[unidad] : ''].filter(Boolean).join(' y ');
-  return `${letras} coma ${digitos[Number(centesimas / 10n % 10n)]} ${digitos[Number(centesimas % 10n)]}`;
+  const centenas = ['', 'ciento', 'doscientos', 'trescientos', 'cuatrocientos', 'quinientos',
+    'seiscientos', 'setecientos', 'ochocientos', 'novecientos'];
+  const resto = entero % 100;
+  const letras = entero < 100 ? numeroEnLetras(entero)
+    : entero === 100 ? 'cien'
+      : [centenas[Math.floor(entero / 100)], resto ? numeroEnLetras(resto) : ''].filter(Boolean).join(' ');
+  const decima = numeroEnLetras(Number(centesimas / 10n % 10n));
+  const centesima = numeroEnLetras(Number(centesimas % 10n));
+  return `${letras} coma ${decima} ${centesima}`;
 }
 
 const UNIDADES = ['cero', 'uno', 'dos', 'tres', 'cuatro', 'cinco', 'seis', 'siete', 'ocho', 'nueve', 'diez',

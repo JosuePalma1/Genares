@@ -52,6 +52,8 @@ export function interpretarFilasRubrica(filas) {
   let parte;
   let anterior = '';
   let escalaDeclarada;
+  let encabezadoInstitucional;
+  let subtituloModalidad;
   let enResumen = false;
 
   function empezarEtapa(titulo = parte || 'Etapa ' + (etapas.length + 1)) {
@@ -80,7 +82,7 @@ export function interpretarFilasRubrica(filas) {
     if (/^(?:CALIFICACION FINAL|ESCALA FINAL|NOTA FINAL)\b/.test(clave)) {
       const valor = celdas.slice(1).find(decimal) ?? texto.match(/(?:final|sobre)\s*:?\s*(\d+(?:[.,]\d{1,2})?)/i)?.[1];
       const escala = Number(decimal(valor));
-      if ([10, 20, 100].includes(escala)) escalaDeclarada = escala;
+      if (Number.isInteger(escala) && escala >= 1 && escala <= 999) escalaDeclarada = escala;
       continue;
     }
     if (/^RESUMEN DE (?:LA )?EVALUACION\b/.test(clave)) enResumen = true;
@@ -122,6 +124,14 @@ export function interpretarFilasRubrica(filas) {
       continue;
     }
 
+    if (!encabezadoInstitucional && /^RUBRICA DE EVALUACION\b/.test(clave) && texto.length <= 240) {
+      encabezadoInstitucional = texto;
+    }
+    if (!subtituloModalidad && /^MODALIDAD\b/.test(clave)) {
+      const modalidad = texto.replace(/^MODALIDAD\s*/i, '').replace(/\bPARTE\s+(?:[IVXLCDM]+|\d+)\b.*$/i, '').trim();
+      if (modalidad && modalidad.length <= 210) subtituloModalidad = `Modalidad ${modalidad}`;
+    }
+
     const encabezadoParte = clave.match(/\bPARTE\s+([IVXLCDM]+|\d+)\s*[:\-–]?\s*(.*)$/);
     if (encabezadoParte) {
       parte = 'Parte ' + encabezadoParte[1];
@@ -151,5 +161,5 @@ export function interpretarFilasRubrica(filas) {
   const valores = etapasLeidas.map((parte) => centesimasPonderacion(parte.valor) ?? subtotalEtapaCompleta(parte));
   const total = valores.every((valor) => valor !== null) ? Number(valores.reduce((suma, valor) => suma + valor, 0n)) / 100 : null;
   const modo = etapasLeidas.some(({ porcentaje }) => porcentaje) ? ESQUEMA_CALIFICACION.PORCENTAJES : ESQUEMA_CALIFICACION.SUMA;
-  return { etapas: etapasLeidas, esquema: { modo }, escalaFinal: escalaDeclarada ?? ([10, 20, 100].includes(total) ? total : null), avisos: [...avisos] };
+  return { etapas: etapasLeidas, encabezadoInstitucional, subtituloModalidad, esquema: { modo }, escalaFinal: escalaDeclarada ?? (Number.isInteger(total) && total >= 1 && total <= 999 ? total : null), avisos: [...avisos] };
 }

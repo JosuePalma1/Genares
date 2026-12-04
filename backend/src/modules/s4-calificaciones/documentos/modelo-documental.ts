@@ -23,6 +23,7 @@ export interface FilaDocumento { indicador: string; descripcion: string; maximo:
 export interface CategoriaDocumento { nombre: string; maximo: string; subtotal: string | null; filas: FilaDocumento[]; }
 export interface EtapaDocumento {
   id: string; nombre: string; alcance: string; maximo: string; porcentaje: string | null; estado: string;
+  tituloPresentacion?: string | null; etiquetaParte?: string | null;
   evaluacionId: string | null; traspaso: boolean; total: string | null; categorias: CategoriaDocumento[];
 }
 
@@ -54,6 +55,7 @@ export function rubricaDocumental(datos: DatosDocumentales, estudianteId: string
     const completa = evaluacion?.estado === 'CERRADA' && categorias.length > 0
       && categorias.every((c) => c.filas.length > 0 && c.filas.every((f) => f.nota !== null));
     return { id: etapa.id, nombre: etapa.nombre, alcance: etapa.scope, maximo: etapa.calificacionMaxima, porcentaje: etapa.porcentaje ?? null,
+      tituloPresentacion: etapa.tituloPresentacion, etiquetaParte: etapa.etiquetaParte,
       estado: completa ? 'CERRADA' : 'INCOMPLETA', evaluacionId: (evaluacion?.id as string) ?? null,
       traspaso: etapa.scope === 'TRABAJO_COMPARTIDO' && completa,
       total: completa ? evaluacion.calificacionTotal as string : null, categorias };

@@ -94,6 +94,7 @@ export function PaginaMisEvaluacionesApi() {
     <div className="evaluaciones-api-page">
       <EncabezadoPagina
         title="Mis evaluaciones"
+        className="mis-evaluaciones-encabezado"
       />
       <section className="evaluaciones-api-card evaluaciones-api-filtros" aria-label="Buscar evaluaciones">
         <div className="field">

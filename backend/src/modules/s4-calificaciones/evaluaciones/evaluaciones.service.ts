@@ -169,7 +169,10 @@ export class EvaluacionesService {
     const versiones = await manager.query(`
       SELECT version."id", version."version", version.escala_final AS "escalaFinal", version."periodo_academico_id" AS "periodId",
              periodo."codigo" AS "periodCode", rubrica."id" AS "rubricId", rubrica."nombre" AS "rubricName",
-             modalidad."codigo" AS "modalityCode"
+             modalidad."codigo" AS "modalityCode",
+             to_jsonb(version)->>'encabezado_institucional' AS "encabezadoInstitucional",
+             to_jsonb(version)->>'subtitulo_modalidad' AS "subtituloModalidad",
+             to_jsonb(version)->'diseno_pdf' AS "disenoPdf"
       FROM s4.versiones_rubrica version
       JOIN s4.rubricas rubrica ON rubrica."id" = version."id_rubrica"
       JOIN gen.modalidad modalidad ON modalidad."id" = rubrica."id_modalidad"
@@ -177,14 +180,16 @@ export class EvaluacionesService {
       WHERE version."id" = $1 AND version.estado_registro = 1 AND rubrica.estado_registro = 1
     `, [versionId]) as Array<{
       id: string; version: string; escalaFinal: number; periodId: string; periodCode: string; rubricId: string;
-      rubricName: string; modalityCode: string;
+      rubricName: string; modalityCode: string; disenoPdf?: InstantaneaRubrica['disenoPdf']; encabezadoInstitucional?: string | null; subtituloModalidad?: string | null;
     }>;
     const version = versiones[0];
     if (!version) throw new NotFoundException('No existe la versi\u00f3n de r\u00fabrica del trabajo.');
     const stages = await manager.query(`
       SELECT "id", "kind", "scope", "codigo", "nombre", "descripcion",
+             to_jsonb(etapa)->>'titulo_presentacion' AS "tituloPresentacion",
+             to_jsonb(etapa)->>'etiqueta_parte' AS "etiquetaParte",
              "calificacion_maxima" AS "calificacionMaxima", "porcentaje", "orden"
-      FROM s4.etapas_rubrica WHERE "id_version_rubrica" = $1 AND estado_registro = 1 ORDER BY "orden", "id"
+      FROM s4.etapas_rubrica etapa WHERE "id_version_rubrica" = $1 AND estado_registro = 1 ORDER BY "orden", "id"
     `, [versionId]) as InstantaneaRubrica['stages'];
     const categoriesRows = await manager.query(`
       SELECT categoria."id", categoria."codigo", categoria."nombre", categoria."id_etapa_rubrica" AS "stageId",
@@ -231,6 +236,9 @@ export class EvaluacionesService {
       rubricId: version.rubricId,
       rubricVersionId: version.id,
       escalaFinal: version.escalaFinal ?? 10,
+      encabezadoInstitucional: version.encabezadoInstitucional,
+      disenoPdf: version.disenoPdf,
+      subtituloModalidad: version.subtituloModalidad,
       rubricName: version.rubricName,
       version: version.version,
       academicPeriodCode: version.periodCode,

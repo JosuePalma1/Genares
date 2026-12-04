@@ -1,3 +1,4 @@
+import type { DisenoRubrica } from '../documentos/diseno-rubrica';
 import { EtapaEvaluacion, AlcanceEtapaRubrica } from '../../../common/domain/enums-dominio';
 
 export interface InstantaneaIndicadorRubrica {
@@ -25,6 +26,8 @@ export interface InstantaneaEtapaRubrica {
   codigo: string;
   nombre: string;
   descripcion: string | null;
+  tituloPresentacion?: string | null;
+  etiquetaParte?: string | null;
   calificacionMaxima: string;
   porcentaje: string | null;
   orden: number;
@@ -34,6 +37,9 @@ export interface InstantaneaRubrica {
   rubricId: string;
   rubricVersionId: string;
   escalaFinal?: number;
+  encabezadoInstitucional?: string | null;
+  disenoPdf?: DisenoRubrica | null;
+  subtituloModalidad?: string | null;
   rubricName: string;
   version: string;
   academicPeriodCode: string;

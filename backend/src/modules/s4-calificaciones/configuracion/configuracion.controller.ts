@@ -1,3 +1,6 @@
+import { consultarDisenosRubrica, DisenoRubricaDto, publicarDisenoRubrica } from '../documentos/diseno-rubrica';
+import { pdfMuestraDisenoRubrica } from '../documentos/pdf-documental';
+import { guardarTextosCalificacion, TextosCalificacionDto } from './textos-calificacion';
 import { flujoDelProceso, trabajoEn } from './flujo-proceso';
 import { CAPACIDADES_POR_ROL } from '../../../common/api/capacidades-por-rol';
 import {
@@ -12,6 +15,7 @@ import {
   ParseUUIDPipe,
   Post,
   Req,
+  StreamableFile,
 } from '@nestjs/common';
 import { notaAprobada, notaMinimaEnEscala } from '../documentos/reglas-acta';
 import { racionalDesdeDecimal, publicarRacional } from '../evaluaciones/reglas-consolidacion';
@@ -124,6 +128,42 @@ export class ConfiguracionGeneralController {
         .map(([rol, base]) => filas.find((f) => f.rol === rol) ?? { rol, permisos: base, revision: 0 }),
     };
   }
+  @Get('disenos-rubrica')
+  @RequiereCapacidades('configuracion-academica:administrar')
+  consultarDisenos() {
+    return consultarDisenosRubrica(this.db, 20);
+  }
+
+  @Post('disenos-rubrica/vista-previa')
+  @RequiereCapacidades('configuracion-academica:administrar')
+  async vistaPreviaDiseno(@Body() dto: DisenoRubricaDto) {
+    return new StreamableFile(await pdfMuestraDisenoRubrica(dto), {
+      type: 'application/pdf', disposition: 'inline; filename="diseno-rubrica.pdf"',
+    });
+  }
+
+  @Post('disenos-rubrica')
+  @RequiereCapacidades('configuracion-academica:administrar')
+  async publicarDiseno(@Body() dto: DisenoRubricaDto, @Req() solicitud: SolicitudConIdentidad) {
+    if (solicitud.identidadApi?.tipo !== 'DESARROLLO_LOCAL' &&
+      !['ADMINISTRACION', 'SUPERUSUARIO'].includes(solicitud.identidadApi?.rol ?? '')) {
+      throw new ForbiddenException('Se requiere administración transversal para publicar un diseño.');
+    }
+    const actor = actorValidadoDe(solicitud);
+    await pdfMuestraDisenoRubrica(dto);
+    return publicarDisenoRubrica(this.db, dto, actor);
+  }
+
+  @Post('textos-calificacion')
+  @RequiereCapacidades('configuracion-academica:administrar')
+  guardarTextos(@Body() dto: TextosCalificacionDto, @Req() solicitud: SolicitudConIdentidad) {
+    if (
+      solicitud.identidadApi?.tipo !== 'DESARROLLO_LOCAL' &&
+      !['ADMINISTRACION', 'SUPERUSUARIO'].includes(solicitud.identidadApi?.rol ?? '')
+    ) throw new ForbiddenException('Se requiere administración transversal para guardar estos textos.');
+    return guardarTextosCalificacion(this.db, dto);
+  }
+
   @Post('roles')
   @RequiereCapacidades('configuracion-academica:administrar')
   async guardarPermisos(@Body() dto: PermisosRolDto, @Req() r: SolicitudConIdentidad) {

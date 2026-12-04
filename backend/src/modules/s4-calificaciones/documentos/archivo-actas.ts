@@ -14,7 +14,7 @@ export async function archivarActaEn(manager: EntityManager, datos: {
     throw new Error('Carrera o período sin correspondencia institucional validada.');
   }
   const escala = datos.escala ?? 10;
-  if (![10, 20, 100].includes(escala) || datos.aprobado !== notaAprobada(datos.notaFinal, datos.notaMinimaAplicada, escala)) {
+  if (!Number.isInteger(escala) || escala < 1 || escala > 999 || datos.aprobado !== notaAprobada(datos.notaFinal, datos.notaMinimaAplicada, escala)) {
     throw new Error('El resultado del documento no coincide con la regla académica.');
   }
   // Bloquea la asociación del estudiante. También serializa dos intentos concurrentes

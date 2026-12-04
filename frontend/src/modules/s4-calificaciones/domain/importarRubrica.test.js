@@ -3,7 +3,8 @@ import { interpretarFilasRubrica } from './importarRubrica';
 
 describe('lectura de estructura de rúbricas', () => {
   it('conserva las etapas y distingue ponderación de calificación registrada', () => {
-    const { etapas, escalaFinal, esquema, avisos } = interpretarFilasRubrica([
+    const { etapas, escalaFinal, esquema, avisos, encabezadoInstitucional, subtituloModalidad } = interpretarFilasRubrica([
+      ['RUBRICA DE EVALUACIÓN DE TRABAJO DE INTEGRACIÓN CURRICULAR'],
       ['MODALIDAD PROYECTO INTEGRADOR PARTE I'],
       ['REVISIÓN PROYECTO ESCRITO (50%)5 PUNTOS'],
       ['Nombre del estudiante: Persona de prueba'],
@@ -12,6 +13,7 @@ describe('lectura de estructura de rúbricas', () => {
       ['1. Acentúa la idea', '2,50', '1,25'],
       ['2. Describe las referencias', '2.50', '0.00'],
       ['SUMATORIA', '5.00', '1.25'],
+      ['MODALIDAD'],
       ['PARTE II'],
       ['SUSTENTACIÓN DEL PROYECTO (50%) 5 PUNTOS'],
       ['B. Defensa (5 puntos)'],
@@ -22,6 +24,8 @@ describe('lectura de estructura de rúbricas', () => {
       ['CALIFICACIÓN FINAL', '10.00', '1.25'],
     ]);
     expect(avisos).toEqual([]);
+    expect(encabezadoInstitucional).toBe('RUBRICA DE EVALUACIÓN DE TRABAJO DE INTEGRACIÓN CURRICULAR');
+    expect(subtituloModalidad).toBe('Modalidad PROYECTO INTEGRADOR');
     expect(escalaFinal).toBe(10);
     expect(esquema.modo).toBe('PORCENTAJES');
     expect(etapas.map(({ alcance, valor, porcentaje }) => ({ alcance, valor, porcentaje }))).toEqual([
