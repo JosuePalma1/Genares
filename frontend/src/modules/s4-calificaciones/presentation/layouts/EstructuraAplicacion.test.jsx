@@ -17,7 +17,7 @@ function renderizar(props = {}, ruta = '/dashboard') {
 }
 
 const OPCIONES_ANEXO_A = ['Inicio', 'Trabajos de titulación', 'Cronograma', 'Mis evaluaciones', 'Rúbricas',
-  'Seguimiento', 'Resultados', 'Documentos', 'Configuración general', 'Auditoría'];
+  'Seguimiento', 'Resultados', 'Rúbricas y actas', 'Configuración general', 'Auditoría'];
 
 describe('barra lateral de Genares', () => {
   it('incluye las opciones de la matriz de navegación y configuración en su orden', () => {
@@ -35,11 +35,11 @@ describe('barra lateral de Genares', () => {
     for (const { to } of enlaces) expect(rutas).toContain(`path="${to}"`);
   });
 
-  it('agrupa modalidades y versiones dentro de Rúbricas, y Cohortes dentro de Seguimiento', () => {
+  it('agrupa modalidades y versiones dentro de Rúbricas, y Coordinación y Secretaría dentro de Seguimiento', () => {
     const hijos = (clave) => NAVEGACION.flatMap((grupo) => grupo.elementos)
       .find((elemento) => elemento.clave === clave).hijos.map((hijo) => hijo.etiqueta);
     expect(hijos('rubricas')).toEqual(['Rúbricas y versiones', 'Modalidades', 'Carreras (consulta)']);
-    expect(hijos('seguimiento')).toEqual(['Coordinación', 'Secretaría', 'Cohortes de TI', 'Finalización del trabajo']);
+    expect(hijos('seguimiento')).toEqual(['Coordinación', 'Secretaría', 'Cohortes', 'Finalización del trabajo']);
   });
 
   it('ya no quedan opciones pendientes: todas las vistas del menú tienen pantalla', () => {
@@ -91,9 +91,8 @@ describe('barra lateral de Genares', () => {
     expect(renderizar({}, '/resultados/t/e')).toMatch(/class="active"[^>]*href="\/consulta"/);
   });
 
-  it('distingue los accesos simulados de la identidad local de desarrollo', () => {
-    expect(renderizar({ identidadLocal: true })).toContain('Accesos simulados');
-    expect(renderizar({ identidadLocal: false })).not.toContain('Accesos simulados');
+  it('la navegación no muestra el aviso de accesos simulados', () => {
+    expect(renderizar()).not.toContain('Accesos simulados');
   });
 });
 

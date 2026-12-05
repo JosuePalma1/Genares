@@ -8,6 +8,9 @@ export class ConsultarTrabajosDto {
   @IsOptional() @IsIn(['mis-evaluaciones'])
   vista?: 'mis-evaluaciones';
 
+  @IsOptional() @IsIn(['trabajos', 'resultados', 'programaciones'])
+  seguimientoSecretaria?: 'trabajos' | 'resultados' | 'programaciones';
+
   @IsOptional() @IsIn(['ESCRITA', 'ORAL'])
   etapaEvaluacion?: 'ESCRITA' | 'ORAL';
 

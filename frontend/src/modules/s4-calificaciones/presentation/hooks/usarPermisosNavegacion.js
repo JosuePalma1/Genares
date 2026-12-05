@@ -6,6 +6,7 @@ import { cargarCapacidadesCarrerasApi } from '../services/carrerasApi';
 import { capacidadesProgramacionesApi } from '../services/programacionesApi';
 import { listarCambiosAuditoriaApi } from '../services/auditoriaApi';
 import { cargarCapacidadesCorreccionesApi } from '../services/correccionesApi';
+import { cargarCapacidadesCohortes } from '../services/revisionesCohortesApi';
 
 // Consultas existentes que revelan si la identidad puede usar cada área. Auditoría no
 // tiene endpoint de capacidades: se pide un solo evento y el servidor responde 403
@@ -18,6 +19,7 @@ const CONSULTAS = Object.freeze({
   auditoria: (opciones) => listarCambiosAuditoriaApi({ limite: 1 }, opciones),
   // 403 si la identidad no puede solicitar ni autorizar correcciones (RF-36).
   correcciones: (opciones) => cargarCapacidadesCorreccionesApi(opciones),
+  cohortes: (opciones) => cargarCapacidadesCohortes(opciones),
 });
 
 const INICIAL = Object.freeze(Object.fromEntries(

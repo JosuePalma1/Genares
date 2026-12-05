@@ -12,13 +12,13 @@ describe('menú por rol en la demostración (Paso 2, A.4)', () => {
   it('el tribunal no ve rúbricas, seguimiento ni documentos', () => {
     const visibles = rutas(filtrarNavegacionPorRol(NAVEGACION, 'TRIBUNAL'));
     expect(visibles).toEqual(expect.arrayContaining(['/dashboard', '/trabajos', '/cronograma', '/mis-evaluaciones', '/consulta']));
-    for (const oculta of ['/rubricas', '/coordinacion', '/secretaria', '/documentos', '/auditoria']) expect(visibles).not.toContain(oculta);
+    for (const oculta of ['/rubricas', '/coordinacion', '/secretaria', '/rubricas-y-actas', '/auditoria']) expect(visibles).not.toContain(oculta);
   });
 
   it('secretaría no ve rúbricas, cronograma ni Mis evaluaciones', () => {
     const visibles = rutas(filtrarNavegacionPorRol(NAVEGACION, 'SECRETARIA'));
     for (const oculta of ['/rubricas', '/cronograma', '/mis-evaluaciones']) expect(visibles).not.toContain(oculta);
-    expect(visibles).toContain('/documentos');
+    expect(visibles).toContain('/rubricas-y-actas');
   });
 
   it('cada ruta de los roles existe en el menú y cada rol empieza en una pantalla que puede usar', () => {

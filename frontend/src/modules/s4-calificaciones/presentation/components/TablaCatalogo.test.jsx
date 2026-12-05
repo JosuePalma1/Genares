@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { TablaCatalogo } from './TablaCatalogo';
 
-const columnas = [{ key: 'codigo', label: 'Código', sortable: true }];
+const columnas = [{ key: 'codigo', label: 'Código' }];
 
 describe('TablaCatalogo con errores de lectura', () => {
   it('muestra un solo error recuperable y no presenta registros vacíos o antiguos como respuesta actual', () => {

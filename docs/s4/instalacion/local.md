@@ -24,7 +24,7 @@ Cada proceso conserva la versión de flujo, el umbral y el redondeo asignados. L
 
 La actualización local incluye la tabla de revisiones y sus permisos. El servidor confirma el acceso antes de habilitar la carga.
 
-La decisión se recupera al cargar un Excel que contenga una coincidencia única de cédula y período de ingreso. Si falta la tabla o la API no responde, el reporte conserva la consulta del archivo e indica que el guardado y la recuperación están pendientes.
+Las revisiones se recuperan por cédula y período de ingreso si el Excel contiene una coincidencia única. Si no se pueden consultar las revisiones guardadas, el dashboard muestra un aviso y permite consultar las cifras del archivo.
 
 ## Iniciar ambos servicios
 

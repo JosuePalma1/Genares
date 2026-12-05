@@ -30,6 +30,7 @@ export function ModalFormularioCatalogo({
   textoGuardar = 'Guardar',
   textoGuardando = 'Guardando…',
   acciones,
+  accionCabecera,
   children,
 }) {
   const fondoRef = useRef(null);
@@ -113,9 +114,18 @@ export function ModalFormularioCatalogo({
             <h2 id={`${id}-titulo`}>{titulo}</h2>
             {descripcion && <p id={`${id}-descripcion`}>{descripcion}</p>}
           </div>
-          <button className="modal-catalogo-cerrar" type="button" aria-label="Cerrar formulario" onClick={alCerrar} disabled={guardando}>
+          {accionCabecera ? (
+            <div className="modal-catalogo-controles">
+              {accionCabecera}
+              <button className="modal-catalogo-cerrar" type="button" aria-label="Cerrar formulario" onClick={alCerrar} disabled={guardando}>
             <X size={19} aria-hidden="true" />
           </button>
+            </div>
+          ) : (
+            <button className="modal-catalogo-cerrar" type="button" aria-label="Cerrar formulario" onClick={alCerrar} disabled={guardando}>
+            <X size={19} aria-hidden="true" />
+          </button>
+          )}
         </header>
 
         {error && <div className="modal-catalogo-error" role="alert">

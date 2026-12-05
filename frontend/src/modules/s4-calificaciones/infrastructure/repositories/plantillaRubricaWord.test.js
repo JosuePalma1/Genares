@@ -1,15 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { strFromU8, unzipSync } from 'fflate';
 import { leerPlantillaRubrica, COLUMNAS_PLANTILLA_RUBRICA } from '../../domain/plantillaRubrica';
-import { plantillaRubricaWord } from './plantillaRubricaWord';
 
 describe('Plantilla Word de Genares', () => {
-  it('descarga una plantilla cuyo contenido se puede cargar como rúbrica', async () => {
-    const archivo = new Uint8Array(await plantillaRubricaWord().arrayBuffer());
-    const xml = strFromU8(unzipSync(archivo)['word/document.xml']);
-    expect(xml).toContain('GENARES-RUBRICA-V1');
-    const filas = Array.from(xml.matchAll(/<w:tr>(.*?)<\/w:tr>/gs), ([, fila]) =>
-      Array.from(fila.matchAll(/<w:t>(.*?)<\/w:t>/gs), ([, texto]) => texto));
+  it('conserva la compatibilidad con las plantillas estructuradas que ya se descargaron', () => {
+    const filas = [
+      COLUMNAS_PLANTILLA_RUBRICA,
+      ['Escrita', 'Trabajo', '5', '', 'Presentación', 'Describe el proyecto', '2'],
+      ['', '', '', '', '', 'Justifica el problema', '3'],
+      ['Oral', 'Estudiante', '5', '', 'Defensa', 'Sustenta la propuesta', '5'],
+    ];
     const resultado = leerPlantillaRubrica(filas);
     expect(resultado.escalaFinal).toBe(10);
     expect(resultado.avisos).toEqual([]);

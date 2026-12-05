@@ -1,7 +1,7 @@
-import { DOMParser } from '@xmldom/xmldom';
+import { DOMParser, XMLSerializer } from '@xmldom/xmldom';
 import { strToU8, zipSync } from 'fflate';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { importarCohortesExcel, importarMatriculadosCorteExcel } from './importarCohortesExcel';
+import { actualizarLibroCohortes, importarCohortesExcel, importarMatriculadosCorteExcel, leerCuadriculaCohortes } from './importarCohortesExcel';
 
 const ns = 'http://schemas.openxmlformats.org/spreadsheetml/2006/main';
 const relaciones = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
@@ -37,6 +37,24 @@ describe('lectura del Excel de cohortes de TI', () => {
       { fila: 10, cedula: '0123450001', tipoIngreso: 'regular', periodoIngreso: '2020-1', periodoGraduacion: '2024-2', ultimoPeriodoObservado: null, incidencias: ['cedula_repetida'] },
       { fila: 12, cedula: '0123450001', tipoIngreso: 'homologacion_externa', periodoIngreso: '2022-1', periodoGraduacion: null, ultimoPeriodoObservado: '2024-1', incidencias: ['cedula_repetida'] },
     ]);
+  });
+
+  it('edita una celda y conserva las hojas al descargar e importar el libro', async () => {
+    vi.stubGlobal('XMLSerializer', XMLSerializer);
+    const archivo = archivoExcel(`${encabezado}<row r="9">${texto('B9', '0123450001')}${texto('G9', '2022-2')}</row>`);
+    const hojas = await leerCuadriculaCohortes(archivo);
+    const cambios = new Map([[hojas[1].ruta, new Map([[9, new Map([['I', '2026-1']])]])]]);
+    const actualizado = await actualizarLibroCohortes(archivo, cambios);
+    expect((await leerCuadriculaCohortes(actualizado)).map(({ nombre }) => nombre)).toEqual(['Sin datos', 'Matriculados']);
+    expect((await importarCohortesExcel(actualizado)).registros[0].periodoGraduacion).toBe('2026-1');
+  });
+
+  it('lee el encabezado Tipo Alumno del listado de Software', async () => {
+    const columnas = encabezado.replace('TIPO DE ALUMNO', 'Tipo Alumno')
+      .replace('</row>', texto('C8', 'Apellidos') + texto('D8', 'Nombres') + '</row>');
+    const archivo = archivoExcel(`${columnas}<row r="9">${texto('B9', '0123450001')}${texto('C9', 'Apellido')}${texto('D9', 'Nombre')}${texto('G9', '2022-2')}</row>`);
+    const { registros } = await importarCohortesExcel(archivo, { codigo: 'DEV-SOFT', nombre: 'Software' });
+    expect(registros).toMatchObject([{ nombreCompleto: 'Apellido Nombre', tipoIngreso: 'regular', periodoIngreso: '2022-2' }]);
   });
 
   it('conserva valores ambiguos para revisión y no infiere matrícula ni pensum', async () => {

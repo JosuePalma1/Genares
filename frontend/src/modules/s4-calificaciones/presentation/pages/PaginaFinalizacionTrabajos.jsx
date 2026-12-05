@@ -4,6 +4,8 @@ import { Link } from 'react-router-dom';
 import { DialogoGenares as Swal } from '../components/dialogos';
 import { AlertaInstitucional, EncabezadoPagina, EstadoVacio, InsigniaEstado } from '../components/interfaz';
 import { etiquetaEstadoTrabajo } from '../../domain/seguimientoAcademico';
+import { BotonSubirPagina, usarDesplazamientoPagina } from '../components/DesplazamientoPagina';
+import { tonoEstado } from '../../domain/flujoTrabajo';
 import { Paginador } from '../components/Paginador';
 import { SelectorPeriodo } from '../components/SelectorPeriodo';
 import { usarValorDiferido } from '../hooks/usarValorDiferido';
@@ -31,7 +33,7 @@ export function TarjetaFinalizacion({ elemento, puedeFinalizarIdentidad, ocupado
           <h2 id={`finalizacion-${trabajo.id}`}>{trabajo.titulo}</h2>
           <p>{trabajo.codigoCarrera} · {trabajo.carrera} · {trabajo.periodo}</p>
         </div>
-        <InsigniaEstado estado={etiquetaEstadoTrabajo(trabajo.estado)} tono={elemento.finalizado ? 'success' : 'neutral'} />
+        <InsigniaEstado estado={etiquetaEstadoTrabajo(trabajo.estado)} tono={elemento.finalizado ? 'success' : tonoEstado(etiquetaEstadoTrabajo(trabajo.estado))} />
       </header>
 
       {elemento.pendientesTrabajo.length > 0 && <ListaPendientes pendientes={elemento.pendientesTrabajo} />}
@@ -91,6 +93,7 @@ export function filtrosFinalizacion({ pagina, periodo, busqueda, situacion }) {
 }
 
 export default function PaginaFinalizacionTrabajos() {
+  const { mostrarSubir, desplazarHasta } = usarDesplazamientoPagina();
   const [estado, establecerEstado] = useState({
     cargando: true, actualizando: false, error: null, elementos: [], puedeFinalizar: false, paginacion: null, filtros: null,
   });
@@ -159,12 +162,9 @@ export default function PaginaFinalizacionTrabajos() {
   };
 
   return (
-    <div className="seguimiento-api-page">
+    <div className="seguimiento-api-page" id="finalizacion-inicio">
       <EncabezadoPagina
-        eyebrow="Seguimiento"
         title="Finalización del trabajo"
-        description="Cierre administrativo cuando todos los estudiantes tienen su evaluación completa, su acta archivada y ninguna validación institucional pendiente."
-        breadcrumbs={[{ etiqueta: 'Inicio', to: '/dashboard' }, { etiqueta: 'Seguimiento' }, { etiqueta: 'Finalización del trabajo' }]}
         actions={<button className="button button-outline" type="button" disabled={estado.cargando || estado.actualizando} onClick={() => cargar()}><RefreshCw size={16} aria-hidden="true" /> Actualizar</button>}
       />
 
@@ -218,6 +218,7 @@ export default function PaginaFinalizacionTrabajos() {
       {!estado.cargando && !estado.error && (
         <Paginador paginacion={estado.paginacion} alCambiar={establecerPagina} deshabilitado={estado.actualizando} etiqueta="Páginas de finalización" />
       )}
+      <BotonSubirPagina visible={mostrarSubir} desplazarHasta={desplazarHasta} idInicio="finalizacion-inicio" />
     </div>
   );
 }

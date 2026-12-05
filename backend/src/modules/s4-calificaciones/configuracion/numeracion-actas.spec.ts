@@ -1,18 +1,18 @@
 import { ForbiddenException, NotFoundException } from '@nestjs/common';
-import { ejecutarConIdentidad } from '../../../common/api/contexto-alcance';
-import { identidadDeUsuarioDemo, USUARIOS_DEMO } from '../../../common/api/identidad-demo';
+import { IdentidadApi } from '../../../common/api/identidad-api';
 import { ConfiguracionGeneralController } from './configuracion.controller';
 
 describe('Consulta de numeración de actas', () => {
   const carrera = '10101010-1010-1010-1010-101010101010';
   const periodo = '20202020-2020-2020-2020-202020202020';
-  const identidad = (usuario: string) => identidadDeUsuarioDemo(USUARIOS_DEMO.find((u) => u.usuario === usuario)!);
-
-  function preparar(filas: object[], usuario = 'super.admin') {
+  function preparar(filas: object[], alcance: NonNullable<IdentidadApi['alcance']> = { carreras: null, soloTribunal: false }) {
     const query = jest.fn().mockResolvedValue(filas);
     const transaction = jest.fn();
     const controlador = new ConfiguracionGeneralController({ query, transaction } as never, {} as never);
-    const consultar = () => ejecutarConIdentidad(identidad(usuario), () => controlador.numeracionActas(carrera, periodo));
+    const identidadApi: IdentidadApi = {
+      tipo: 'VERIFICADA', sujeto: 'prueba', capacidades: ['configuracion-academica:administrar'], alcance,
+    };
+    const consultar = () => controlador.numeracionActas(carrera, periodo, { identidadApi });
     return { query, transaction, consultar };
   }
 
@@ -21,7 +21,7 @@ describe('Consulta de numeración de actas', () => {
       codigoCarrera: 'SOFT', codigoPeriodo: '2026-2', ultimo: 999, tieneContador: true,
       ultimoEmitido: 'SOFT-2026-2-998', consecutivoEmitido: 998,
     }]);
-    const resultado = { ultimoEmitido: 'SOFT-2026-2-998', siguientePrevisto: '1000-2026-2-SOFT', motivoSinPrevision: null };
+    const resultado = { ultimoEmitido: 'SOFT-2026-2-998', siguientePrevisto: '2026-2-SOFT-1000', motivoSinPrevision: null };
     await expect(consultar()).resolves.toEqual(resultado);
     await expect(consultar()).resolves.toEqual(resultado);
     expect(query).toHaveBeenCalledTimes(2);
@@ -35,7 +35,7 @@ describe('Consulta de numeración de actas', () => {
       ultimoEmitido: null, consecutivoEmitido: null,
     }]);
     await expect(consultar()).resolves.toEqual({
-      ultimoEmitido: null, siguientePrevisto: '001-2026-1-TI', motivoSinPrevision: null,
+      ultimoEmitido: null, siguientePrevisto: '2026-1-TI-001', motivoSinPrevision: null,
     });
   });
 
@@ -60,13 +60,16 @@ describe('Consulta de numeración de actas', () => {
   });
 
   it('limita la búsqueda por carrera y responde 404 si queda fuera del ámbito', async () => {
-    const { query, consultar } = preparar([], 'coordinacion.ti');
+    const { query, consultar } = preparar([], { carreras: ['TI'], soloTribunal: false });
     await expect(consultar()).rejects.toBeInstanceOf(NotFoundException);
-    expect(query).toHaveBeenCalledWith(expect.stringContaining('c.codigo = ANY($3::text[])'), [carrera, periodo, ['DEV-TI']]);
+    expect(query).toHaveBeenCalledWith(expect.stringContaining('c.codigo = ANY($3::text[])'), [carrera, periodo, ['TI']]);
   });
 
-  it.each(['tribunal.ti', 'admin.tecnico'])('impide una consulta general a %s sin ámbito de carrera', async (usuario) => {
-    const { query, consultar } = preparar([], usuario);
+  it.each([
+    { carreras: null, soloTribunal: true },
+    { carreras: [], soloTribunal: false },
+  ])('impide la consulta general si el ámbito es %j', async (alcance) => {
+    const { query, consultar } = preparar([], alcance);
     await expect(consultar()).rejects.toBeInstanceOf(ForbiddenException);
     expect(query).not.toHaveBeenCalled();
   });

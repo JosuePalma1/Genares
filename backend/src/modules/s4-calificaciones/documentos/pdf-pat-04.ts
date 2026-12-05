@@ -58,7 +58,26 @@ function camposFecha(datos: DatosDocumentales, estudianteId: string) {
 }
 
 export function pdfPat04(datos: DatosDocumentales, estudianteId: string, numero: string, final?: string, aprobado?: boolean) {
-  return dibujarActaPdf('PAT-04-F-017', camposPat04(datos, estudianteId, numero, final, aprobado), tituloActa(datos, estudianteId, 'PAT-04-F-017'));
+  const consolidacion = datos.consolidacion.estudiantes.find((item) => item.estudiante.id === estudianteId);
+  const oral = consolidacion?.etapas?.find((etapa) => etapa.kind === 'ORAL');
+  const desglose = oral && Array.isArray(oral.evaluaciones) ? oral.evaluaciones.flatMap((evaluacion) => {
+    if (evaluacion.calificacionUtilizada == null || !oral.calificacionMaxima) return [];
+    const maximo = Number(oral.calificacionMaxima);
+    const valor = Number(evaluacion.calificacionUtilizada);
+    if (!Number.isFinite(valor) || !(maximo > 0)) return [];
+    const miembro = datos.evaluadores.find(({ id }) => id === evaluacion.idMiembroTribunal);
+    const nombre = miembro ? `${miembro.nombres} ${miembro.apellidos}` : 'Miembro del tribunal';
+    const nota = (valor * 10 / maximo).toFixed(2);
+    return [[`Oral · ${nombre}`, `${nota}/10`, notaEnLetras(nota, 10)]];
+  }) : [];
+  const cambios = camposPat04(datos, estudianteId, numero, final, aprobado);
+  const escala = Number(consolidacion?.resultadoFinal?.calificacionMaxima ?? datos.rubrica?.escalaFinal ?? 10);
+  if (final && escala > 0 && escala !== 10) {
+    const nota = (Number(final) * 10 / escala).toFixed(2);
+    const campo = cambios.find(({ original }) => original === '16/20');
+    if (campo) Object.assign(campo, { valor: `${nota}/10`, letras: notaEnLetras(nota, 10) });
+  }
+  return dibujarActaPdf('PAT-04-F-017', cambios, tituloActa(datos, estudianteId, 'PAT-04-F-017'), desglose);
 }
 
 export function camposPat01(datos: DatosDocumentales, estudianteId: string, numero: string, final?: string, aprobado?: boolean) {

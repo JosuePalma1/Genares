@@ -13,10 +13,10 @@ vi.mock('../services/documentosApi', () => ({
   obtenerPdfDocumento: vi.fn(),
 }));
 
-describe('Documentos académicos', () => {
+describe('Rúbricas y actas de defensa', () => {
   it('no presenta documentos de sustitución cuando la API no está habilitada en la prueba', () => {
     const html = renderToStaticMarkup(<PaginaDocumentos />);
-    expect(html).toContain('Documentos académicos');
+    expect(html).toContain('Rúbricas y actas de defensa');
     expect(html).toContain('La consulta de documentos de evaluación no está disponible');
     expect(html).not.toContain('Generar / reimprimir acta');
   });

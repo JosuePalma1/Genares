@@ -1,53 +1,27 @@
 import { renderToStaticMarkup } from 'react-dom/server';
-import { MemoryRouter, Outlet, Route, Routes } from 'react-router-dom';
+import { MemoryRouter } from 'react-router-dom';
 import { describe, expect, it } from 'vitest';
 import { calcularCohortes } from '../../domain/cohortes';
-import { permiteReporteCohortes } from '../../domain/navegacionDemo';
+import { ESTADO_PERMISO } from '../../domain/navegacion';
 import { Navegacion } from '../layouts/EstructuraAplicacion';
 import PaginaCohortes, { agruparReporteCohortes, TablaCohortes } from './PaginaCohortes';
 
 describe('reporte de cohortes de TI', () => {
-  it('requiere sesión de Secretaría o Coordinación con acceso a TI', () => {
-    expect(permiteReporteCohortes({ rol: 'SECRETARIA', carreras: ['TI', 'SOFT'] })).toBe(true);
-    expect(permiteReporteCohortes({ rol: 'COORDINACION', carreras: ['DEV-TI'] })).toBe(true);
-    expect(permiteReporteCohortes({ rol: 'COORDINACION', carreras: ['DEV-SOFT'] })).toBe(false);
-    expect(permiteReporteCohortes({ rol: 'TRIBUNAL', carreras: ['DEV-TI'] })).toBe(false);
-    expect(permiteReporteCohortes({ rol: 'SECRETARIA' })).toBe(false);
-    expect(permiteReporteCohortes(null)).toBe(false);
-  });
-
-  it('una ruta directa sin sesión no muestra el selector de archivo', () => {
+  it('una ruta directa espera confirmación del servidor antes de mostrar el selector', () => {
     const html = renderToStaticMarkup(<MemoryRouter><PaginaCohortes /></MemoryRouter>);
-    expect(html).toContain('Reporte restringido');
+    expect(html).toContain('Comprobando el acceso al reporte');
     expect(html).not.toContain('type="file"');
   });
 
-  it('el superusuario sin restricción de carrera puede abrir el reporte desde Seguimiento', () => {
-    const usuarioDemo = { usuario: 'super.admin', rol: 'SUPERUSUARIO', carreras: null };
-    const html = renderToStaticMarkup(
-      <MemoryRouter initialEntries={['/seguimiento/cohortes']}>
-        <Routes>
-          <Route element={<Outlet context={{ usuarioDemo }} />}>
-            <Route path="/seguimiento/cohortes" element={<>
-              <Navegacion rol={usuarioDemo.rol} carreras={usuarioDemo.carreras} rutaActual="/seguimiento/cohortes" />
-              <PaginaCohortes />
-            </>} />
-          </Route>
-        </Routes>
-      </MemoryRouter>,
+  it('solo muestra la opción de Seguimiento con autorización confirmada', () => {
+    const menu = (cohortes, movil) => renderToStaticMarkup(
+      <MemoryRouter><Navegacion movil={movil} permisos={{ cohortes }} /></MemoryRouter>,
     );
-    expect(html).toContain('href="/seguimiento/cohortes"');
-    expect(html).toContain('type="file"');
-  });
-
-  it('muestra la opción en el menú móvil según la carrera de la sesión', () => {
-    const menu = (rol, carreras, permisosPersonalizados) => renderToStaticMarkup(
-      <MemoryRouter><Navegacion movil rol={rol} carreras={carreras} permisosPersonalizados={permisosPersonalizados} /></MemoryRouter>,
-    );
-    expect(menu('SECRETARIA', ['DEV-TI'], ['documentos:emitir'])).toContain('href="/seguimiento/cohortes"');
-    expect(menu('COORDINACION', ['TI'])).toContain('href="/seguimiento/cohortes"');
-    expect(menu('COORDINACION', ['DEV-SOFT'])).not.toContain('href="/seguimiento/cohortes"');
-    expect(menu(null, null)).not.toContain('href="/seguimiento/cohortes"');
+    for (const movil of [false, true]) {
+      expect(menu(ESTADO_PERMISO.PERMITIDO, movil)).toContain('href="/seguimiento/cohortes"');
+      expect(menu(ESTADO_PERMISO.DENEGADO, movil)).not.toContain('href="/seguimiento/cohortes"');
+      expect(menu(ESTADO_PERMISO.CONSULTANDO, movil)).not.toContain('href="/seguimiento/cohortes"');
+    }
   });
 
   it('muestra los homologados al filtrar, sin sumarlos a la tasa de regulares', () => {

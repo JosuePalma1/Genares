@@ -2,7 +2,7 @@ import { consultarDisenosRubrica, DisenoRubricaDto, publicarDisenoRubrica } from
 import { pdfMuestraDisenoRubrica } from '../documentos/pdf-documental';
 import { guardarTextosCalificacion, TextosCalificacionDto } from './textos-calificacion';
 import { flujoDelProceso, trabajoEn } from './flujo-proceso';
-import { CAPACIDADES_POR_ROL } from '../../../common/api/identidad-demo';
+import { CAPACIDADES_POR_ROL } from '../../../common/api/capacidades-por-rol';
 import {
   BadRequestException,
   Body,
@@ -25,7 +25,7 @@ import {
 } from '../sustentaciones/reglas-programacion-sustentacion';
 import { DataSource } from 'typeorm';
 import { actorValidadoDe, SolicitudConIdentidad } from '../../../common/api/identidad-api';
-import { alcanceActual } from '../../../common/api/contexto-alcance';
+import { alcanceActual, ejecutarConIdentidad } from '../../../common/api/contexto-alcance';
 import { RequiereCapacidades } from '../../../common/api/metadatos-api';
 import { TrabajosService } from '../trabajos/trabajos.service';
 import { exigirConsultaGeneralLocal } from '../trabajos/trabajos.controller';
@@ -78,7 +78,7 @@ export class ConfiguracionGeneralController {
       this.db.query('SELECT id,nombre FROM gen.modalidad ORDER BY nombre'),
       this.db.query('SELECT id,codigo AS nombre,activo FROM gen.periodo_academico ORDER BY fecha_inicio DESC NULLS LAST,codigo DESC'),
     ]);
-    const alcance = alcanceActual();
+    const alcance = ejecutarConIdentidad(r.identidadApi, alcanceActual);
     return {
       ...actual,
       versiones: versiones.map((v) => ({ ...v, pasos: v.version === 1 ? pasosIniciales : v.pasos })),
@@ -102,8 +102,9 @@ export class ConfiguracionGeneralController {
   async numeracionActas(
     @Param('carreraId', ParseUUIDPipe) carreraId: string,
     @Param('periodoId', ParseUUIDPipe) periodoId: string,
+    @Req() r: SolicitudConIdentidad,
   ) {
-    const alcance = alcanceActual();
+    const alcance = ejecutarConIdentidad(r.identidadApi, alcanceActual);
     if (alcance.tribunalDe || alcance.carreras?.length === 0) {
       throw new ForbiddenException('Su perfil no tiene acceso a la numeración de actas por carrera.');
     }

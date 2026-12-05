@@ -1,7 +1,7 @@
 import { BotonSubirPagina, usarDesplazamientoPagina } from '../components/DesplazamientoPagina';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { CloudUpload, RefreshCw, ShieldAlert, UserRound } from 'lucide-react';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { CloudUpload, FilePen, RefreshCw, ShieldAlert, UserRound } from 'lucide-react';
 import { AlertaInstitucional, BotonVolver, EncabezadoPagina, EstadoVacio } from '../components/interfaz';
 import { FormularioRubricaComparativa } from '../components/FormularioRubricaComparativa';
 import { FormularioRubrica } from '../components/FormularioRubrica';
@@ -18,6 +18,7 @@ import { claveBorrador, leerBorrador, guardarBorrador, eliminarBorrador, leerExp
 import { usarConexion, esErrorDeConexion } from '../hooks/usarConexion';
 import { sumarCalificaciones, maximoEtapa } from '../../domain/flujoTrabajo';
 import { usarRespaldoBorradores } from '../hooks/usarRespaldoBorradores';
+import { usarCapacidadesCorrecciones } from '../hooks/usarCapacidadesCorrecciones';
 import './evaluacionesMerDev.css';
 
 function armarNotas(indicadores, evaluacion) {
@@ -306,7 +307,7 @@ function usarEvaluacionIndividual({ activo = true, soloConsulta, asignacionId, t
   return { evaluacion, editable, bloqueadoSinSesion, guardando, estadoLocal, cambiado, completo, cerrado, avisoRespaldo, aviso, sincronizacion, guardar, recuperarEdicion, seleccionNoDisponible, calificaciones, observaciones, cambiarNota, contextoCargado, claveRespaldo, confirmarCambio, estudiante };
 }
 
-function AccionesEvaluacion({ modelo, etiqueta, cierreSecundario, indicadores, subtotalEscrito, redDisponible, datos, sinConexion, estado }) {
+function AccionesEvaluacion({ modelo, etiqueta, cierreSecundario, indicadores, subtotalEscrito, redDisponible, datos, sinConexion, estado, puedeSolicitar }) {
   const { editable, guardando, estadoLocal, cambiado, completo, cerrado, avisoRespaldo, aviso, sincronizacion, guardar, seleccionNoDisponible } = modelo;
   const estadoGuardado = guardando ? 'Sincronizando con el servidor…' : sincronizacion.texto;
   const hayCambiosPendientes = Boolean(cambiado || estadoLocal);
@@ -331,8 +332,16 @@ function AccionesEvaluacion({ modelo, etiqueta, cierreSecundario, indicadores, s
               <div className="em-botones">
                 {estadoLocal === ESTADO_LOCAL.CONFLICTO && <button className="button button-outline" type="button"
                   disabled={sinConexion} onClick={() => void modelo.recuperarEdicion()}>Revisar conflicto</button>}
-                <button className="button button-outline" type="button" onClick={() => void guardarDesdeBoton()} disabled={!editable || guardando || (hayCambiosPendientes && !redDisponible) || estadoLocal === ESTADO_LOCAL.CONFLICTO || indicadores.length === 0}>
+                <button className="button button-outline" type="button" data-nota-cerrada={cerrado ? true : undefined}
+                  onClick={() => void guardarDesdeBoton()} disabled={cerrado || !editable || guardando || (hayCambiosPendientes && !redDisponible) || estadoLocal === ESTADO_LOCAL.CONFLICTO || indicadores.length === 0}>
                   <CloudUpload size={17} aria-hidden="true" />{guardando ? 'Guardando…' : 'Guardar borrador'}</button>
+                {puedeSolicitar && modelo.evaluacion?.estado === 'CERRADA' && modelo.evaluacion.id
+                  && !seleccionNoDisponible && !estado.desdeCopia && !sinConexion && (
+                  <Link className="button button-outline" target="_blank" rel="noopener noreferrer"
+                    to={`/auditoria/correcciones/nueva?evaluacion=${encodeURIComponent(modelo.evaluacion.id)}`}>
+                    <FilePen size={16} aria-hidden="true" /> Solicitar corrección
+                  </Link>
+                )}
                 {!cierreSecundario && datos.puedeCerrarEvaluaciones && !cerrado && <button className="button button-primary" type="button"
                   disabled={!editable || guardando || !completo || sinConexion || estado.desdeCopia || estadoLocal === ESTADO_LOCAL.CONFLICTO} onClick={() => void guardar(true)}>
                   {etiqueta === 'oral' ? 'Terminar de calificar' : 'Confirmar nota'}
@@ -360,6 +369,7 @@ function EvaluacionIntegrada({ tipo = 'ORAL', etapaInicial, evaluadorInicial }) 
   const [parametros] = useSearchParams();
   const independiente = parametros.get('vista') === 'independiente';
   const soloConsulta = parametros.get('modo') === 'consulta';
+  const { puedeSolicitar } = usarCapacidadesCorrecciones();
   const { mostrarSubir, desplazarHasta } = usarDesplazamientoPagina();
   const [estado, setEstado] = useState({ status: 'cargando', datos: null, error: null });
   const [recarga, setRecarga] = useState(0);
@@ -576,9 +586,13 @@ function EvaluacionIntegrada({ tipo = 'ORAL', etapaInicial, evaluadorInicial }) 
     </>}
       description={datos?.tema}
       actions={<><BotonVolver respaldo="/mis-evaluaciones" cerrarPestana={independiente}
-        antesDeVolver={() => confirmarSalida()}
+        antesDeVolver={() => {
+          if (!notasCerradas) return confirmarSalida();
+          salidaAutorizada.current = true;
+          return true;
+        }}
         disabled={actualizando || modelos.some((modelo) => modelo.guardando)} />
-        <button className="button button-outline" type="button"
+        <button className="button button-outline" type="button" data-nota-cerrada={notasCerradas ? true : undefined}
           disabled={notasCerradas || actualizando || estado.status === 'cargando' || modelos.some((modelo) => modelo.guardando)} onClick={() => {
           if (!confirmarCambio()) return;
           actualizacionManual.current = asignacionId;
@@ -683,7 +697,7 @@ function EvaluacionIntegrada({ tipo = 'ORAL', etapaInicial, evaluadorInicial }) 
                 {indicadores.slice(0, -1).filter((i) => modelo.observaciones[i.id]).map((i) =>
                   <p key={i.id}><strong>{i.label || i.descripcion}</strong> · {modelo.observaciones[i.id]}</p>)}
               </details>}
-              <AccionesEvaluacion {...contexto} modelo={modelo} etiqueta={etiqueta} cierreSecundario={tipo === 'ORAL'}
+              <AccionesEvaluacion {...contexto} puedeSolicitar={puedeSolicitar} modelo={modelo} etiqueta={etiqueta} cierreSecundario={tipo === 'ORAL'}
                 subtotalEscrito={tipo === 'ESCRITA' ? `${sumarCalificaciones(modelo.calificaciones, indicadores).toFixed(2)} / ${maximoEtapa(rubricaFormulario, etapa.id).toFixed(2)}` : undefined} />
               {tipo === 'ORAL' && modelo.evaluacion?.estado === 'CERRADA' && modelo.evaluacion.total != null && !estado.desdeCopia && (
                 <button className="button button-outline" type="button"

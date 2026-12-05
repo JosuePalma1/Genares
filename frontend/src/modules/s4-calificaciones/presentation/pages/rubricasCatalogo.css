@@ -93,7 +93,6 @@
 
 .rubricas-filtros input:focus-visible,
 .rubricas-filtros select:focus-visible,
-.rubricas-orden:focus-visible,
 .rubricas-tabla-scroll:focus-visible {
   outline: 3px solid #78a9ec;
   outline-offset: 2px;
@@ -156,20 +155,6 @@
   color: var(--color-text-secondary, #536273);
   font-size: .77rem;
   overflow-wrap: anywhere;
-}
-
-.rubricas-orden {
-  display: inline-flex;
-  align-items: center;
-  gap: .4rem;
-  padding: 0;
-  border: 0;
-  background: none;
-  color: inherit;
-  font: inherit;
-  letter-spacing: inherit;
-  text-transform: inherit;
-  cursor: pointer;
 }
 
 .rubricas-tabla-acciones {

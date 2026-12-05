@@ -164,7 +164,7 @@ describe('recorrido API de trabajos', () => {
     expect(encabezado).not.toContain('Consultar tribunal');
     expect(encabezado).not.toContain(`/trabajos/${trabajoId}/tribunal`);
     expect(html).toContain(`/evaluaciones/${trabajoId}/escrita`);
-    expect(html).not.toContain(`/resultados/${trabajoId}/${estudianteId}`);
+    expect(html).toContain(`/resultados/${trabajoId}/${estudianteId}`);
     expect(html).not.toContain(`/documentos?trabajoId=${trabajoId}`);
     expect(html).not.toContain(`/trabajos/${trabajoId}/tribunal`);
     expect(html).toContain('Jurado Uno');
@@ -181,13 +181,31 @@ describe('recorrido API de trabajos', () => {
     expect(estudiantes).toContain('rubricas-pdf-encabezado');
     expect(identificacion).toContain('Tutores registrados');
     expect(identificacion).toContain('No hay tutor registrado.');
-    expect(estudiantes).toContain('Requisitos del acta');
+    expect(estudiantes).toContain('Consultar acta');
     expect(estudiantes).toMatch(/<button[^>]*aria-haspopup="dialog"[^>]*aria-label="Ver resultado de Andrea Vera"[^>]*>Ver resultado<\/button>/);
     const resumen = html.match(/<section[^>]*aria-label="Resumen del expediente"[\s\S]*?<\/section>/)?.[0];
     expect(resumen).toMatch(/<button[^>]*aria-controls="trabajo-api-seccion-estudiantes"[^>]*>[\s\S]*?Estudiantes[\s\S]*?<\/button>/);
     expect(resumen).toMatch(/<button[^>]*aria-controls="trabajo-api-seccion-tribunal"[^>]*>[\s\S]*?Tribunal confirmado[\s\S]*?<\/button>/);
     expect(resumen).toContain('aria-label="Abrir rúbrica en blanco');
     expect(estudiantes).not.toContain('Tutores registrados');
+  });
+
+  it('enlaza solo la rubrica cerrada con la etapa y el evaluador en modo consulta', () => {
+    const evaluador = trabajo.miembrosTribunal[0].idMiembroTribunal;
+    usarEvaluacionesTrabajoApi.mockReturnValue({
+      estado: 'listo',
+      consolidacion: { estudiantes: [{
+        estudiante: trabajo.estudiantes[0],
+        etapas: [{ id: 'etapa-escrita', orden: 1, nombre: 'Escrita', tipo: 'ESCRITA', alcance: 'TRABAJO_COMPARTIDO',
+          estado: 'EN_PROGRESO', evaluaciones: [
+            { id: 'cerrada', estado: 'CERRADA', idMiembroTribunal: evaluador },
+            { id: 'borrador', estado: 'BORRADOR', idMiembroTribunal: 'otro-evaluador' },
+          ] }],
+      }] },
+    });
+    const html = renderEnRuta(`/trabajos/${trabajoId}`, <PaginaDetalleTrabajoApi />);
+    expect(html).toContain(`/evaluaciones/${trabajoId}/escrita?etapa=etapa-escrita&amp;evaluador=${evaluador}&amp;vista=independiente&amp;modo=consulta`);
+    expect(html).not.toContain('evaluador=otro-evaluador');
   });
 
   it.each([

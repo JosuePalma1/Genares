@@ -29,7 +29,7 @@ El formato oficial del PDF es el predeterminado de Genares. Desde **Configuraci�
 
 **Publicar diseño** crea una versión nueva y la establece como predeterminada para futuras versiones de rúbrica. Cada versión de rúbrica conserva el diseño que recibió al crearse. Los documentos existentes conservan su diseño. En instalaciones locales existentes, [aplica la migración 018](base-datos-dev/README.md#instalar-o-actualizar) antes de guardar diseños.
 
-En **Rúbricas → Nueva rúbrica**, **Descargar plantilla Word** ofrece una tabla para completar etapas, categorías e indicadores. Conserva la primera línea y los nombres de las columnas. Al elegir el documento completado, **Revisar archivo** indica las filas que requieren corrección antes de cargar la estructura al editor.
+En **Rúbricas → Nueva rúbrica**, **Descargar plantilla Word** entrega el [Word oficial de Proyecto Integrador](Plantillas-documentos/RUBRICA%20DEFENSA%20TRABAJO%20IC%205%20PUNTOS.docx). Para reutilizarlo, edita una copia y conserva los encabezados de indicadores y valoración. Usa **Revisar archivo** para comprobar lo detectado antes de cargarlo al editor.
 
 ## Ejemplos de uso
 

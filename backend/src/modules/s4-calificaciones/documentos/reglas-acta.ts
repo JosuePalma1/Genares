@@ -4,7 +4,7 @@ export const periodoValidoParaActa = (codigo: string) => /^\d{4}-[12]$/.test(cod
 export const carreraValidaParaActa = (codigo: string) => ['TI', 'SOFT'].includes(codigo);
 
 export function numeroActa(consecutivo: number, periodo: string, carrera: string): string {
-  return `${String(consecutivo).padStart(3, '0')}-${periodo}-${carrera}`;
+  return `${periodo}-${carrera}-${String(consecutivo).padStart(3, '0')}`;
 }
 
 /** Convierte un decimal académico no negativo a centésimas sin Number. */

@@ -94,20 +94,21 @@ export async function consolidarTrabajosApi(trabajos, {
  */
 export function usarSeguimientoTrabajosApi(filtros) {
   const pagina = usarPaginaTrabajosApi(filtros);
-  const [consolidaciones, establecerConsolidaciones] = useState(RECURSO_CARGANDO);
+  const [consultaResultados, establecerConsultaResultados] = useState(null);
   const { estado, trabajos } = pagina;
 
   useEffect(() => {
     if (estado !== 'listo') return undefined;
     const controlador = new AbortController();
     consolidarTrabajosApi(trabajos, { signal: controlador.signal })
-      .then((recurso) => { if (!controlador.signal.aborted) establecerConsolidaciones(recurso); })
+      .then((recurso) => { if (!controlador.signal.aborted) establecerConsultaResultados({ trabajos, recurso }); })
       .catch((error) => {
-        if (!controlador.signal.aborted && error?.name !== 'AbortError') establecerConsolidaciones(RECURSO_ERROR(error));
+        if (!controlador.signal.aborted && error?.name !== 'AbortError') establecerConsultaResultados({ trabajos, recurso: RECURSO_ERROR(error) });
       });
     return () => controlador.abort();
   }, [estado, trabajos]);
 
+  const consolidaciones = consultaResultados?.trabajos === trabajos ? consultaResultados.recurso : RECURSO_CARGANDO();
   return { ...pagina, consolidaciones };
 }
 
@@ -156,7 +157,7 @@ export function usarActasPaginadasApi(filtros, { esperar = false } = {}) {
     controlador.current?.abort();
     const nuevo = new AbortController();
     controlador.current = nuevo;
-    establecerConsulta((actual) => ({ ...actual, estado: actual.paginacion ? actual.estado : 'cargando', error: null }));
+    establecerConsulta((actual) => ({ ...actual, estado: actual.paginacion ? actual.estado : 'cargando', actualizando: true, error: null }));
     try {
       const { elementos, paginacion } = await listarPaginaActasApi(JSON.parse(clave), { signal: nuevo.signal });
       if (nuevo.signal.aborted) return;

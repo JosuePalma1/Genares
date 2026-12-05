@@ -8,7 +8,10 @@ const solicitud = (rol: string, carreras: string[] | null): SolicitudConIdentida
 });
 
 describe('revisiones de cohortes de TI', () => {
-  const servicio = { consultar: jest.fn(), guardar: jest.fn() };
+  const servicio = {
+    consultar: jest.fn(), guardar: jest.fn(), listado: jest.fn(),
+    carreras: jest.fn().mockResolvedValue([{ codigo: 'TI', nombre: 'TI' }, { codigo: 'SOFT', nombre: 'Software' }]),
+  };
   const controlador = new RevisionesCohortesController(servicio as unknown as RevisionesCohortesService);
   const datos: RevisionCohortes = { cedula: '0123450001', periodoIngreso: '2019-2', tipoIngreso: 'regular', version: 0 };
 
@@ -25,5 +28,25 @@ describe('revisiones de cohortes de TI', () => {
     controlador.guardar(datos, solicitud('SUPERUSUARIO', null));
     expect(servicio.guardar).toHaveBeenLastCalledWith(datos, 'usuario-pruebas');
     expect(servicio.guardar).toHaveBeenCalledTimes(2);
+  });
+
+  it('muestra y consulta el listado solo para las carreras autorizadas', async () => {
+    const coordinacion = solicitud('COORDINACION', ['SOFT']);
+    await expect(controlador.carreras(coordinacion)).resolves.toEqual([{ codigo: 'SOFT', nombre: 'Software' }]);
+    await expect(controlador.listado('TI', coordinacion)).rejects.toThrow(ForbiddenException);
+    await controlador.listado('SOFT', coordinacion);
+    expect(servicio.listado).toHaveBeenCalledWith('SOFT');
+  });
+
+  it('la integración local usa sus capacidades existentes y limita la escritura', () => {
+    const local: SolicitudConIdentidad = {
+      identidadApi: { tipo: 'DESARROLLO_LOCAL', sujeto: 'local', capacidades: ['evaluaciones:leer'] },
+    };
+    expect(controlador.capacidades(local)).toEqual({ puedeRevisar: false });
+    expect(() => controlador.guardar(datos, local)).toThrow(ForbiddenException);
+    const localAdmin: SolicitudConIdentidad = {
+      identidadApi: { tipo: 'DESARROLLO_LOCAL', sujeto: 'local', capacidades: ['evaluaciones:leer', 'configuracion-academica:administrar'] },
+    };
+    expect(controlador.capacidades(localAdmin)).toEqual({ puedeRevisar: true });
   });
 });

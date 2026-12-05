@@ -19,7 +19,7 @@ import {
   ValidateNested,
 } from 'class-validator';
 
-import { CAPACIDADES_POR_ROL } from '../../../common/api/identidad-demo';
+import { CAPACIDADES_POR_ROL } from '../../../common/api/capacidades-por-rol';
 import { FORMATO_HORA_PROGRAMACION, HorarioProgramacion } from '../sustentaciones/reglas-programacion-sustentacion';
 
 class HorarioProgramacionDto implements HorarioProgramacion {

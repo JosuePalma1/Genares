@@ -224,3 +224,8 @@
 @media (max-width: 560px) {
   .em-revision .button { width: 100%; justify-content: center; }
 }
+
+.button[data-nota-cerrada]:disabled {
+  cursor: not-allowed;
+  pointer-events: auto;
+}

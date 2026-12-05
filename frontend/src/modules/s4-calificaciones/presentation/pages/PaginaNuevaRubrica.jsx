@@ -1,4 +1,3 @@
-import { plantillaRubricaWord } from '../../infrastructure/repositories/plantillaRubricaWord';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { ArrowDown, ArrowLeft, ArrowUp, Eye, Plus, RefreshCw, Save, Trash2, X } from 'lucide-react';
@@ -34,6 +33,7 @@ import {
   cargarCapacidadesRubricasApi,
   cargarCatalogosRubricasApi,
   consultarTextosCalificacion,
+  obtenerPlantillaRubricaWord,
   cargarRubricasApi,
   crearRubricaCompletaApi,
   crearVersionCompletaRubricaApi,
@@ -157,6 +157,7 @@ export default function PaginaNuevaRubrica() {
   const [conflicto, setConflicto] = useState(false);
   const [anuncio, setAnuncio] = useState('');
   const { mostrarSubir, desplazarHasta } = usarDesplazamientoPagina();
+  const [descargandoPlantilla, setDescargandoPlantilla] = useState(false);
   const [archivoRubrica, setArchivoRubrica] = useState(null);
   const selectorArchivoRubrica = useRef(null);
   const accionArchivoRubrica = useRef(null);
@@ -268,13 +269,20 @@ export default function PaginaNuevaRubrica() {
     setTieneCambios(true);
   }
 
-  function descargarPlantillaWord() {
-    const url = URL.createObjectURL(plantillaRubricaWord());
-    const enlace = document.createElement('a');
-    enlace.href = url;
-    enlace.download = 'Plantilla-rubrica-Genares.docx';
-    enlace.click();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  async function descargarPlantillaWord() {
+    setDescargandoPlantilla(true);
+    try {
+      const url = URL.createObjectURL(await obtenerPlantillaRubricaWord());
+      const enlace = document.createElement('a');
+      enlace.href = url;
+      enlace.download = 'RUBRICA DEFENSA TRABAJO IC 5 PUNTOS.docx';
+      enlace.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch (error) {
+      await Swal.fire({ icon: 'error', title: 'No se pudo descargar el Word', text: error.message });
+    } finally {
+      setDescargandoPlantilla(false);
+    }
   }
 
   async function importarArchivo() {
@@ -520,11 +528,13 @@ export default function PaginaNuevaRubrica() {
       <section className="rubrica-completa-section" aria-labelledby="rubrica-completa-general">
         <div className="rubrica-completa-section-heading"><h2 id="rubrica-completa-general">Datos generales</h2></div>
         {puedeCrear && !clonandoVersion && <section className="rubrica-completa-importar" aria-labelledby="rubrica-importar-titulo">
-        <h3 id="rubrica-importar-titulo">Importar desde Word o PDF</h3>
+        <header className="rubrica-completa-importar-cabecera">
+          <h3 id="rubrica-importar-titulo">Importar desde Word o PDF</h3>
+          <button type="button" className="button button-outline" onClick={descargarPlantillaWord} disabled={descargandoPlantilla}>
+            {descargandoPlantilla ? 'Descargando…' : 'Descargar plantilla Word'}
+          </button>
+        </header>
         <p id="rubrica-importar-ayuda">Elige un .docx o un PDF con texto y tablas de indicadores y valoración. Tamaño máximo de 10 MB.</p>
-        <button type="button" className="button button-outline rubrica-completa-archivo-accion" onClick={descargarPlantillaWord}>
-          Descargar plantilla Word
-        </button>
         <input ref={selectorArchivoRubrica} type="file" accept=".docx,.pdf" hidden
           onChange={(evento) => setArchivoRubrica(evento.currentTarget.files?.[0] ?? null)}
           disabled={importando || guardando || actualizando} />

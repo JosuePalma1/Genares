@@ -44,8 +44,8 @@ export function DetalleCierreOral({ asignacionId, etapa, evaluador, cierre, dato
           <FileText size={16} aria-hidden="true" /> Ver rúbrica PDF
         </BotonDocumentoPdf>
         {resultado && <Link className="button button-outline"
-          to={`/documentos?${new URLSearchParams({ trabajoId: asignacionId, estudianteId: estudiante.id })}`}>
-          Ver acta en Documentos
+          to={`/rubricas-y-actas?${new URLSearchParams({ trabajoId: asignacionId, estudianteId: estudiante.id })}`}>
+          Ver acta de defensa
         </Link>}
       </div>
     </section>

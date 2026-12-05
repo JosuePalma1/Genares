@@ -77,10 +77,10 @@ export default function PaginaCarreras() {
   }, [esApi, recargar]);
 
   const columnas = useMemo(() => [
-    { key: 'codigo', label: 'Código', sortable: true, render: (carrera) => <span className="tabla-catalogo-codigo">{carrera.codigo}</span> },
-    { key: 'nombre', label: 'Nombre', sortable: true },
+    { key: 'codigo', label: 'Código', render: (carrera) => <span className="tabla-catalogo-codigo">{carrera.codigo}</span> },
+    { key: 'nombre', label: 'Nombre' },
     {
-      key: 'estaActivo', label: 'Estado', sortable: true,
+      key: 'estaActivo', label: 'Estado',
       sortValue: (carrera) => carrera.estaActivo,
       render: (carrera) => <InsigniaEstado estado={carrera.estaActivo ? 'ACTIVA' : 'INACTIVA'} tono={carrera.estaActivo ? 'success' : 'neutral'}>
         {carrera.estaActivo ? 'Activa' : 'Inactiva'}

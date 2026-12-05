@@ -8,7 +8,7 @@ const NS_RELACIONES_PAQUETE = 'http://schemas.openxmlformats.org/package/2006/re
 const encabezados = {
   cedula: ['identificacion', 'cedula'],
   ingreso: ['periodo de ingreso', 'periodo ingreso'],
-  tipo: ['tipo de alumno', 'tipo de ingreso'],
+  tipo: ['tipo de alumno', 'tipo alumno', 'tipo de ingreso'],
   graduacion: ['periodo de graduacion/graduado', 'periodo de graduacion'],
   observacion: ['observacion', 'observaciones'],
 };
@@ -29,7 +29,7 @@ function leerXml(bytes, nombre, ns, raiz) {
   return documentElement;
 }
 
-function celdasDeFila(fila, cadenas) {
+function celdasDeFila(fila, cadenas, recortar = true) {
   const celdas = new Map();
   for (const celda of elementos(fila, NS_LIBRO, 'c')) {
     const columna = /^([A-Z]+)\d+$/.exec(celda.getAttribute('r'))?.[1];
@@ -38,7 +38,7 @@ function celdasDeFila(fila, cadenas) {
     const valor = elementos(celda, NS_LIBRO, 'v')[0]?.textContent ?? '';
     const texto = tipo === 'inlineStr' ? textoExcel(celda)
       : tipo === 's' ? cadenas[valor] : valor;
-    celdas.set(columna, { texto: texto?.trim() ?? '', tipo, estilo: Number(celda.getAttribute('s') || 0) });
+    celdas.set(columna, { texto: (recortar ? texto?.trim() : texto) ?? '', tipo, estilo: Number(celda.getAttribute('s') || 0) });
   }
   return celdas;
 }
@@ -121,14 +121,26 @@ function normalizarMatricula(valor) {
 
 function identificarCamposOpcionales(celdas) {
   let pensum;
+  const nombres = {};
+  const campos = {
+    apellido_1: ['primer apellido', 'apellido 1', 'apellido_1'],
+    apellido_2: ['segundo apellido', 'apellido 2', 'apellido_2'],
+    nombre_1: ['primer nombre', 'nombre 1', 'nombre_1'],
+    nombre_2: ['segundo nombre', 'nombre 2', 'nombre_2'],
+    apellidos: ['apellidos'],
+    nombres: ['nombres'],
+    nombreCompleto: ['apellidos y nombres', 'nombres y apellidos', 'nombre completo', 'estudiante'],
+  };
   const matriculas = new Map();
   for (const [columna, celda] of celdas) {
     const titulo = normalizar(celda.texto);
+    const campo = Object.keys(campos).find((clave) => campos[clave].includes(titulo));
+    if (campo) nombres[campo] = columna;
     if (['pensum', 'malla', 'pensum / malla', 'malla curricular'].includes(titulo)) pensum = columna;
     const periodo = /^(?:matricul(?:a|ado|ada)(?: vigente| actual)?\s*[:–-]?\s*)?\(?(20\d{2}-[12])\)?$/.exec(titulo)?.[1];
     if (periodo) matriculas.set(periodo, columna);
   }
-  return { pensum, matriculas };
+  return { pensum, matriculas, nombres };
 }
 
 function normalizarFila(fila, celdas, columnas, opcionales, fechas) {
@@ -157,7 +169,18 @@ function normalizarFila(fila, celdas, columnas, opcionales, fechas) {
   if (periodoIngreso && periodoGraduacion && periodoGraduacion < periodoIngreso) incidencias.push('graduacion_anterior_al_ingreso');
   if (periodoIngreso && ultimoPeriodoObservado && ultimoPeriodoObservado < periodoIngreso) incidencias.push('observacion_anterior_al_ingreso');
   if (original.graduacion && original.observacion) incidencias.push('graduacion_y_observacion');
+  const nombres = Object.fromEntries(Object.entries(opcionales.nombres).flatMap(([campo, columna]) => {
+    const valor = celdas.get(columna)?.texto;
+    return valor ? [[campo, valor]] : [];
+  }));
+  if (!nombres.nombreCompleto) {
+    const nombreCompleto = ([nombres.apellidos, nombres.nombres].some(Boolean)
+      ? [nombres.apellidos, nombres.nombres]
+      : ['apellido_1', 'apellido_2', 'nombre_1', 'nombre_2'].map((campo) => nombres[campo])).filter(Boolean).join(' ');
+    if (nombreCompleto) nombres.nombreCompleto = nombreCompleto;
+  }
   return {
+    ...nombres,
     fila, cedula, periodoIngreso, tipoIngreso, periodoGraduacion, ultimoPeriodoObservado, original, incidencias,
     ...(semestresBase ? { semestresBase } : {}),
     ...(Object.keys(matriculasAlCorte).length ? { matriculasAlCorte } : {}),
@@ -203,15 +226,26 @@ async function leerLibroMatricula(archivo) {
     const ruta = rutas.get(hoja.getAttributeNS(NS_RELACIONES_LIBRO, 'id'));
     if (!ruta || !partes[ruta]) continue;
     const datos = leerXml(partes, ruta, NS_LIBRO, 'worksheet');
-    hojas.push({ nombre: hoja.getAttribute('name'), filas: elementos(datos, NS_LIBRO, 'row') });
+    hojas.push({ ruta, nombre: hoja.getAttribute('name'), filas: elementos(datos, NS_LIBRO, 'row') });
   }
   return { hojas, cadenas, fechas };
 }
 
-export async function importarCohortesExcel(archivo) {
+function carreraIndicada(texto) {
+  const etiqueta = normalizar(texto).replace(/[_.-]/g, ' ');
+  if (/\bsoftware\b|\bsoft\b/.test(etiqueta)) return 'SOFT';
+  return /\bti\b|\bt i\b|tecnologias? de la informacion/.test(etiqueta) ? 'TI' : null;
+}
+
+export async function importarCohortesExcel(archivo, carrera) {
   const { hojas, cadenas, fechas } = await leerLibroMatricula(archivo);
-  let resultado;
+  const candidatas = [];
+  const codigo = carrera?.codigo.replace(/^DEV-/, '').toUpperCase();
+  const nombreCarrera = carrera ? normalizar(carrera.nombre).replace(/ \(dev\)$/, '') : '';
   for (const { nombre, filas } of hojas) {
+    const titulo = normalizar(nombre ?? '');
+    if (carrera && /ingenieria en sistemas|\bpao ?19\b/.test(titulo)) continue;
+    if (carrera && carreraIndicada(titulo) && carreraIndicada(titulo) !== codigo) continue;
     let columnas, opcionales;
     const registros = [];
     for (const fila of filas) {
@@ -225,9 +259,19 @@ export async function importarCohortesExcel(archivo) {
       if (registro) registros.push(registro);
     }
     if (!columnas || !registros.length) continue;
-    if (resultado) throw new Error('El Excel tiene más de una hoja con listados de estudiantes.');
-    resultado = { hoja: nombre, carrera: 'Tecnologías de la Información', registros };
+    candidatas.push({ hoja: nombre, carrera: carrera?.nombre ?? 'Tecnologías de la Información', registros });
   }
+  const coincidencias = carrera ? candidatas.filter(({ hoja }) => {
+    const titulo = normalizar(hoja ?? '');
+    return carreraIndicada(titulo) === codigo || titulo === nombreCarrera;
+  }) : [];
+  const carreraArchivo = carreraIndicada(archivo.name ?? '');
+  if (carrera && !coincidencias.length && carreraArchivo && carreraArchivo !== codigo) {
+    throw new Error('El nombre del Excel corresponde a otra carrera. Selecciona la pestaña correcta.');
+  }
+  const seleccion = coincidencias.length ? coincidencias : candidatas;
+  if (seleccion.length > 1) throw new Error('El Excel contiene varias hojas posibles. Conserva solo la hoja que corresponde a la carrera seleccionada.');
+  const [resultado] = seleccion;
   if (!resultado) throw new Error('No se encontró una hoja con los encabezados del listado de matrícula y filas de estudiantes.');
 
   const cantidadPorCedula = new Map();
@@ -280,4 +324,85 @@ export async function importarMatriculadosCorteExcel(archivo, periodoCorte) {
   if (!resultado.size && hayHistorico) throw new Error('Este archivo es el histórico de seguimiento. Selecciona el listado de matrícula vigente.');
   if (!resultado.size) throw new Error(`No se encontraron cédulas de estudiantes matriculados para ${periodoCorte}.`);
   return resultado;
+}
+
+export async function leerCuadriculaCohortes(archivo) {
+  const { hojas, cadenas } = await leerLibroMatricula(archivo);
+  return hojas.map(({ nombre, ruta, filas }) => {
+    const datos = filas.map((fila) => ({
+      numero: Number(fila.getAttribute('r')),
+      celdas: Object.fromEntries([...celdasDeFila(fila, cadenas, false)].map(([columna, celda]) => [columna, celda.texto])),
+    }));
+    const columnasUsadas = new Set(datos.flatMap(({ celdas }) => Object.keys(celdas)));
+    const indiceColumna = (letras) => [...letras].reduce((indice, letra) => indice * 26 + letra.charCodeAt(0) - 64, 0);
+    const columnas = [...columnasUsadas].sort((a, b) => indiceColumna(a) - indiceColumna(b));
+    return { nombre, ruta, filas: datos, columnas };
+  });
+}
+
+export async function actualizarLibroCohortes(archivo, cambios) {
+  if (!cambios.size) return archivo;
+  const { unzipSync, zipSync, strToU8 } = await import('fflate');
+  let descomprimido = 0;
+  const partes = unzipSync(new Uint8Array(await archivo.arrayBuffer()), {
+    filter: ({ originalSize }) => {
+      descomprimido += originalSize;
+      if (descomprimido > 80 * 1024 * 1024) throw new Error('El libro descomprimido excede el l\u00edmite de edici\u00f3n.');
+      return true;
+    },
+  });
+  for (const [ruta, filas] of cambios) {
+    const hoja = leerXml(partes, ruta, NS_LIBRO, 'worksheet');
+    for (const fila of elementos(hoja, NS_LIBRO, 'row')) {
+      const cambiosFila = filas.get(Number(fila.getAttribute('r')));
+      if (!cambiosFila) continue;
+      const celdas = new Map(elementos(fila, NS_LIBRO, 'c').map((celda) => [celda.getAttribute('r'), celda]));
+      for (const [columna, valor] of cambiosFila) {
+        const referencia = `${columna}${fila.getAttribute('r')}`;
+        let celda = celdas.get(referencia);
+        if (!celda) {
+          celda = hoja.ownerDocument.createElementNS(NS_LIBRO, 'c');
+          celda.setAttribute('r', referencia);
+          const siguiente = elementos(fila, NS_LIBRO, 'c').find((otra) => {
+            const letra = /^[A-Z]+/.exec(otra.getAttribute('r') ?? '')?.[0];
+            return letra && (letra.length > columna.length || (letra.length === columna.length && letra > columna));
+          });
+          fila.insertBefore(celda, siguiente ?? null);
+        }
+        while (celda.firstChild) celda.removeChild(celda.firstChild);
+        celda.removeAttribute('t');
+        if (!valor) continue;
+        const numerico = /^-?(?:0|[1-9]\d*)(?:\.\d+)?$/.test(valor) && valor.replace(/\D/g, '').length <= 15;
+        if (numerico) {
+          const numero = hoja.ownerDocument.createElementNS(NS_LIBRO, 'v');
+          numero.textContent = valor;
+          celda.appendChild(numero);
+        } else {
+          celda.setAttribute('t', 'inlineStr');
+          const contenedor = hoja.ownerDocument.createElementNS(NS_LIBRO, 'is');
+          const texto = hoja.ownerDocument.createElementNS(NS_LIBRO, 't');
+          texto.setAttributeNS('http://www.w3.org/XML/1998/namespace', 'xml:space', 'preserve');
+          texto.textContent = valor;
+          contenedor.appendChild(texto);
+          celda.appendChild(contenedor);
+        }
+      }
+    }
+    partes[ruta] = strToU8(new XMLSerializer().serializeToString(hoja.ownerDocument));
+  }
+  return new File([zipSync(partes)], archivo.name, { type: archivo.type });
+}
+
+export function archivoDeCohortes({ nombre, libroBase64 }) {
+  return new File([Uint8Array.from(atob(libroBase64), (caracter) => caracter.charCodeAt(0))], nombre,
+    { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+}
+
+export function leerBase64Cohortes(archivo) {
+  return new Promise((resolver, rechazar) => {
+    const lector = new FileReader();
+    lector.onerror = () => rechazar(new Error('No se pudo preparar el archivo para guardarlo.'));
+    lector.onload = () => resolver(String(lector.result).split(',')[1]);
+    lector.readAsDataURL(archivo);
+  });
 }
