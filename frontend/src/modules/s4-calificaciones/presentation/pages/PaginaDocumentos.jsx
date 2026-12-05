@@ -3,7 +3,6 @@ import { EncabezadoPagina, InsigniaEstadoRegistro } from '../components/interfaz
 import { mensajeErrorDocumento } from '../../domain/documentosRubrica';
 import { abrirPdfEnPestanaNueva } from '../services/pestanaPdf';
 import {
-  actualizarConfiguracionDocumental,
   consultarDocumentos,
   DOCUMENTOS_API_HABILITADA,
   guardarDocumento,
@@ -43,22 +42,10 @@ export default function PaginaDocumentos() {
   const [paginacionActas, setPaginacionActas] = useState(null);
   const [cargandoActas, setCargandoActas] = useState(false);
   const [filtros, setFiltros] = useState({ estudiante: '', carrera: '', periodo: '' });
-  const [configuracion, setConfiguracion] = useState(null);
-  const [notaMinima, setNotaMinima] = useState('70.00');
-  const [guardandoConfiguracion, setGuardandoConfiguracion] = useState(false);
   const [error, setError] = useState('');
   const [mensaje, setMensaje] = useState('');
   const [ocupado, setOcupado] = useState(false);
 
-  async function cargarConfiguracion() {
-    const datos = await consultarDocumentos('/configuracion/nota-minima');
-    setConfiguracion(datos);
-    setNotaMinima(datos.notaMinima);
-  }
-  useEffect(() => {
-    if (!DOCUMENTOS_API_HABILITADA) return;
-    cargarConfiguracion().catch((e) => { if (e.name !== 'AbortError') setError(e.message); });
-  }, []);
   useEffect(() => {
     if (!DOCUMENTOS_API_HABILITADA) return;
     const controller = new AbortController();
@@ -115,17 +102,6 @@ export default function PaginaDocumentos() {
     catch (e) { setError(mensajeErrorDocumento(e, ruta)); }
     finally { setOcupado(false); }
   }
-  async function guardarNotaMinima() {
-    setError(''); setMensaje(''); setGuardandoConfiguracion(true);
-    try {
-      const actualizada = await actualizarConfiguracionDocumental('/configuracion/nota-minima', { notaMinima });
-      setConfiguracion((actual) => ({ ...actual, ...actualizada, puedeEditar: true }));
-      setNotaMinima(actualizada.notaMinima);
-      setMensaje(actualizada.cambio ? 'Se guardó la nota mínima provisional.' : 'La nota mínima ya tenía ese valor.');
-      if (trabajoId) setContexto(await consultarDocumentos(`/trabajos/${trabajoId}`));
-    } catch (e) { setError(e.message); }
-    finally { setGuardandoConfiguracion(false); }
-  }
   async function generarActa(paquete = false) {
     setError(''); setMensaje(''); setOcupado(true);
     async function archivar() {
@@ -168,17 +144,10 @@ export default function PaginaDocumentos() {
   const actaEstudiante = contexto?.actas.find((a) => a.estudianteId === estudianteId);
   const pendientes = actaEstudiante?.pendientes ?? [];
   return <div className="documentos-page">
-    <EncabezadoPagina title="Documentos académicos" description="Consulte resultados consultivos, documentos preliminares y actas archivadas." breadcrumbs={['Inicio', 'Documentos']} />
+    <EncabezadoPagina title="Rúbricas y actas de defensa" description="Consulte resultados consultivos, documentos preliminares y actas archivadas." />
     {!DOCUMENTOS_API_HABILITADA ? <section className="card"><p>La consulta de documentos de evaluación no está disponible actualmente.</p></section> : <>
       {error && <div role="alert" className="card"><p>{error}</p><button type="button" onClick={() => setError('')}>Cerrar aviso</button></div>}
       {mensaje && <div role="status" className="card"><p>{mensaje}</p><button type="button" onClick={() => setMensaje('')}>Cerrar aviso</button></div>}
-      {configuracion?.puedeEditar && <section className="card">
-        <h2>Configuración académica</h2>
-        <p>El umbral de aprobación se configura como porcentaje. El valor utilizado queda archivado con cada acta; no representa por sí solo una decisión institucional oficial.</p>
-        {configuracion.actualizadoEn && <p>Última modificación: {new Date(configuracion.actualizadoEn).toLocaleString()}</p>}
-        <label>Nota mínima provisional (%)<input type="number" min="0" max="100" step="0.01" value={notaMinima} onChange={(e) => setNotaMinima(e.target.value)} /></label>
-        <button className="button button-primary" disabled={guardandoConfiguracion} onClick={guardarNotaMinima}>Guardar configuración</button>
-      </section>}
       <section className="card">
         <h2>Resultado consultivo y documentos</h2>
         <label>Período académico<SelectorPeriodo id="documentos-periodo" valor={periodoTrabajos === 'ACTIVO' ? (catalogoPeriodos.periodo ?? 'TODOS') : periodoTrabajos} periodos={catalogoPeriodos.periodos} alCambiar={setPeriodoTrabajos} /></label>

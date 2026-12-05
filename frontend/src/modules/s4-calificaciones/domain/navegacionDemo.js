@@ -6,14 +6,14 @@ export const RUTAS_POR_ROL = Object.freeze({
   TRIBUNAL: ['/mis-evaluaciones', '/dashboard', '/trabajos', '/cronograma', '/consulta', '/auditoria/correcciones'],
   // Supervisión de su carrera, programación, rúbricas, seguimiento, documentos y auditoría.
   COORDINACION: ['/dashboard', '/trabajos', '/cronograma', '/rubricas', '/maestros/modalidades', '/maestros/carreras',
-    '/coordinacion', '/secretaria', '/seguimiento/finalizacion', '/consulta', '/documentos', '/auditoria', '/auditoria/correcciones'],
+    '/coordinacion', '/secretaria', '/seguimiento/finalizacion', '/consulta', '/rubricas-y-actas', '/auditoria', '/auditoria/correcciones'],
   // Consulta transversal TI/Software, programación y cierre con permiso.
   PRESIDENCIA: ['/dashboard', '/trabajos', '/cronograma', '/rubricas', '/maestros/modalidades', '/maestros/carreras',
-    '/coordinacion', '/seguimiento/finalizacion', '/consulta', '/documentos'],
+    '/coordinacion', '/seguimiento/finalizacion', '/consulta', '/rubricas-y-actas'],
   // Trabajos, seguimiento y resultados de su carrera; rúbricas en consulta.
   COMISION: ['/dashboard', '/trabajos', '/rubricas', '/maestros/modalidades', '/maestros/carreras', '/coordinacion', '/consulta'],
   // Escrita confirmada, resultados consolidados y documentos.
-  SECRETARIA: ['/dashboard', '/trabajos', '/secretaria', '/consulta', '/documentos'],
+  SECRETARIA: ['/dashboard', '/trabajos', '/secretaria', '/consulta', '/rubricas-y-actas'],
   // Solo funciones técnicas: catálogos y auditoría.
   ADMINISTRACION: ['/maestros/modalidades', '/maestros/carreras', '/auditoria', '/configuracion'],
 });
@@ -22,7 +22,7 @@ export const RUTAS_POR_ROL = Object.freeze({
 const permisosRuta = {
   '/dashboard':['trabajos:leer'], '/trabajos':['trabajos:leer'], '/mis-evaluaciones':['evaluaciones:leer'],
   '/cronograma':['programaciones:leer'], '/rubricas':['rubricas:leer'], '/maestros/carreras':['carreras:leer'],
-  '/maestros/modalidades':['modalidades:leer'], '/consulta':['evaluaciones:leer'], '/documentos':['evaluaciones:leer'],
+  '/maestros/modalidades':['modalidades:leer'], '/consulta':['evaluaciones:leer'], '/rubricas-y-actas':['evaluaciones:leer'],
   '/configuracion':['configuracion-academica:administrar'], '/auditoria/correcciones':['evaluaciones:solicitar-correccion','evaluaciones:autorizar-correccion'],
   '/coordinacion':['trabajos:leer'], '/secretaria':['documentos:emitir'], '/seguimiento/finalizacion':['trabajos:finalizar'],
   '/auditoria':['configuracion-academica:administrar'],

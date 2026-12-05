@@ -35,7 +35,7 @@ describe('Resumen del cierre oral', () => {
     expect(html).toContain('Evaluador Dos');
     expect(html).toContain('Calificando');
     expect(html).toContain('Resultado consolidado pendiente');
-    expect(html).not.toContain('Ver acta en Documentos');
+    expect(html).not.toContain('Ver acta de defensa');
   });
 
   it('ofrece el acta del estudiante cuando el servidor devuelve su resultado definitivo, incluso con nota cero', () => {
@@ -48,7 +48,7 @@ describe('Resumen del cierre oral', () => {
     } });
     expect(html).toContain('0,00 / 20,00');
     expect(html).not.toContain('19,00');
-    expect(html).toContain('/documentos?trabajoId=trabajo&amp;estudianteId=estudiante-a');
-    expect(html).toContain('Ver acta en Documentos');
+    expect(html).toContain('/rubricas-y-actas?trabajoId=trabajo&amp;estudianteId=estudiante-a');
+    expect(html).toContain('Ver acta de defensa');
   });
 });

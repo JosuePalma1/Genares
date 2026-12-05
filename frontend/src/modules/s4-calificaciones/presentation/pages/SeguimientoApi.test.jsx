@@ -228,7 +228,7 @@ describe('pantallas de seguimiento integradas con la API', () => {
     expect(html).toContain(`/trabajos/${ids.ti}`);
     expect(html).toContain(`/resultados/${ids.ti}/${ids.andrea}`);
     expect(html).not.toContain('001-2026-2-TI');
-    expect(html).toContain('href="/documentos"');
+    expect(html).toContain('href="/rubricas-y-actas"');
     expect(html).not.toContain('Auditoría de cambios');
     expect(usarActasPaginadasApi).not.toHaveBeenCalled();
     expect(html).toContain('2 trabajo(s) · 3 estudiante(s) en esta página');

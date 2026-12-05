@@ -190,6 +190,24 @@ describe('recorrido API de trabajos', () => {
     expect(estudiantes).not.toContain('Tutores registrados');
   });
 
+  it('enlaza solo la rubrica cerrada con la etapa y el evaluador en modo consulta', () => {
+    const evaluador = trabajo.miembrosTribunal[0].idMiembroTribunal;
+    usarEvaluacionesTrabajoApi.mockReturnValue({
+      estado: 'listo',
+      consolidacion: { estudiantes: [{
+        estudiante: trabajo.estudiantes[0],
+        etapas: [{ id: 'etapa-escrita', orden: 1, nombre: 'Escrita', tipo: 'ESCRITA', alcance: 'TRABAJO_COMPARTIDO',
+          estado: 'EN_PROGRESO', evaluaciones: [
+            { id: 'cerrada', estado: 'CERRADA', idMiembroTribunal: evaluador },
+            { id: 'borrador', estado: 'BORRADOR', idMiembroTribunal: 'otro-evaluador' },
+          ] }],
+      }] },
+    });
+    const html = renderEnRuta(`/trabajos/${trabajoId}`, <PaginaDetalleTrabajoApi />);
+    expect(html).toContain(`/evaluaciones/${trabajoId}/escrita?etapa=etapa-escrita&amp;evaluador=${evaluador}&amp;vista=independiente&amp;modo=consulta`);
+    expect(html).not.toContain('evaluador=otro-evaluador');
+  });
+
   it.each([
     ['sin sesión', [], false, true, false],
     ['con sesión cancelada', [{ estado: 'CANCELADA' }], false, true, false],

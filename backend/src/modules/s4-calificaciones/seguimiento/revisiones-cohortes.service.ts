@@ -13,7 +13,7 @@ export interface RevisionCohortes {
   version: number;
 }
 
-export interface ListadoCohortes { nombre: string; registros: unknown[]; version: number; }
+export interface ListadoCohortes { nombre: string; registros: unknown[]; version: number; libroBase64?: string | null; }
 
 const TABLA = 's4.revisiones_elegibilidad_cohortes_ti';
 const CAMPOS = 'cedula, periodo_ingreso AS "periodoIngreso", tipo_ingreso AS "tipoIngreso", version';
@@ -32,18 +32,19 @@ export class RevisionesCohortesService {
 
   async listado(carrera: string) {
     const [listado] = await this.consultarSql<ListadoCohortes>(
-      'SELECT nombre, registros, version FROM s4.listados_cohortes WHERE carrera = $1 ORDER BY version DESC LIMIT 1', [carrera], '019-listados-cohortes',
+      'SELECT nombre, registros, version, libro_base64 AS "libroBase64" FROM s4.listados_cohortes WHERE carrera = $1 ORDER BY version DESC LIMIT 1', [carrera], '020-libros-cohortes',
     );
     return listado ?? { nombre: null, registros: [], version: 0 };
   }
 
-  async guardarListado(carrera: string, datos: { nombre: string; registros: unknown[]; version: number }, actor: string) {
+  async guardarListado(carrera: string, datos: ListadoCohortes, actor: string) {
     const [listado] = await this.consultarSql<ListadoCohortes>(`
-      INSERT INTO s4.listados_cohortes (carrera, version, nombre, registros, actor)
-      SELECT $1::varchar(30), $2::integer + 1, $3::varchar(255), $4::jsonb, $5::varchar(255)
+      INSERT INTO s4.listados_cohortes (carrera, version, nombre, registros, actor, libro_base64)
+      SELECT $1::varchar(30), $2::integer + 1, $3::varchar(255), $4::jsonb, $5::varchar(255), COALESCE($6::text,
+        (SELECT libro_base64 FROM s4.listados_cohortes WHERE carrera = $1::varchar(30) AND version = $2::integer))
       WHERE $2::integer = COALESCE((SELECT max(version) FROM s4.listados_cohortes WHERE carrera = $1::varchar(30)), 0)
       ON CONFLICT (carrera, version) DO NOTHING
-      RETURNING nombre, registros, version`, [carrera, datos.version, datos.nombre, JSON.stringify(datos.registros), actor], '019-listados-cohortes');
+      RETURNING nombre, registros, version, libro_base64 AS "libroBase64"`, [carrera, datos.version, datos.nombre, JSON.stringify(datos.registros), actor, datos.libroBase64 ?? null], '020-libros-cohortes');
     if (!listado) throw new ConflictException('El listado cambió. Vuelve a cargarlo antes de guardar.');
     return listado;
   }
@@ -72,9 +73,9 @@ export class RevisionesCohortesService {
       return await this.datos.query<T[]>(sql, parametros);
     } catch (error) {
       const codigo = (error as { code?: string }).code;
-      if (codigo === '42P01' || codigo === '42501') {
+      if (codigo === '42P01' || codigo === '42501' || (migracion && codigo === '42703')) {
         if (migracion) {
-          const mensaje = codigo === '42P01'
+          const mensaje = codigo !== '42501'
             ? `Falta aplicar la migración ${migracion} en la base activa de Genares.`
             : `El rol de la aplicación no tiene acceso al listado de cohortes. Verifica los permisos de la migración ${migracion}.`;
           throw new ServiceUnavailableException({ message: mensaje, details: [mensaje] });

@@ -652,3 +652,43 @@
 .trabajo-acceso-resultado:hover svg {
   transform: translate(2px, -2px);
 }
+
+.trabajo-rubricas-cerradas {
+  display: grid;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.trabajo-rubricas-cerradas li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+  justify-content: space-between;
+  overflow-wrap: anywhere;
+}
+
+.pagina-detalle-trabajo .trabajo-etapas-resultados > .trabajo-api-stage {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: stretch;
+}
+
+.trabajo-etapa-encabezado {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 0.25rem 1rem;
+}
+
+.pagina-detalle-trabajo .trabajo-rubricas-cerradas li > span {
+  text-align: left;
+}
+
+.trabajo-rubricas-cerradas .button {
+  max-width: 100%;
+  white-space: normal;
+}

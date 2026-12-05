@@ -53,7 +53,7 @@ export const NAVEGACION = [
         ],
       },
       { to: '/consulta', etiqueta: 'Resultados', icon: Award, activaEn: ['/resultados'] },
-      { to: '/documentos', etiqueta: 'Documentos', icon: FileSearch },
+      { to: '/rubricas-y-actas', etiqueta: 'Rúbricas y actas', icon: FileSearch },
     ],
   },
   {
@@ -178,7 +178,8 @@ export function EstructuraAplicacion({ children }) {
   const [cabeceraOculta, ocultarCabecera] = useState(false);
   const avisoBorradores = avisoColaBorradores(usarSincronizacionBorradores());
   const expedienteIndependiente = (Boolean(matchPath('/trabajos/:idTrabajo', ubicacion.pathname))
-    || ubicacion.pathname.startsWith('/evaluaciones/'))
+    || ubicacion.pathname.startsWith('/evaluaciones/')
+    || ubicacion.pathname === '/seguimiento/cohortes')
     && new URLSearchParams(ubicacion.search).get('vista') === 'independiente';
   const esVistaEvaluacionesApi = ubicacion.pathname === '/mis-evaluaciones'
     || ubicacion.pathname.startsWith('/evaluaciones/') || ubicacion.pathname.startsWith('/resultados/');

@@ -1,6 +1,6 @@
 import ConfiguracionGeneral from './presentation/pages/ConfiguracionGeneral';
 import { PaginaResultadoApi } from './presentation/pages/PaginaEvaluacionesApi';
-import { Navigate, Route, Routes } from 'react-router-dom';
+import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { EstructuraAplicacion } from './presentation/layouts/EstructuraAplicacion';
 import DashboardPage from './presentation/pages/DashboardPage';
 import PaginaMisEvaluaciones from './presentation/pages/PaginaMisEvaluaciones';
@@ -29,6 +29,11 @@ function RedirigirProgramacionLegacy() {
   return <Navigate replace to="/cronograma" />;
 }
 
+function RedirigirDocumentos() {
+  const { search, hash } = useLocation();
+  return <Navigate replace to={'/rubricas-y-actas' + search + hash} />;
+}
+
 export default function Aplicacion() {
   return (
     <Routes>
@@ -52,7 +57,8 @@ export default function Aplicacion() {
         <Route path="/rubrica/:idTrabajo/:idEstudiante/:idMiembro" element={<PaginaImpresionRubrica />} />
         <Route path="/consulta" element={<PaginaConsulta />} />
         <Route path="/configuracion" element={<ConfiguracionGeneral />} />
-        <Route path="/documentos" element={<PaginaDocumentos />} />
+        <Route path="/documentos" element={<RedirigirDocumentos />} />
+        <Route path="/rubricas-y-actas" element={<PaginaDocumentos />} />
         <Route path="/rubricas" element={<PaginaRubricas />} />
         <Route path="/rubricas/nueva" element={<PaginaNuevaRubrica />} />
         <Route path="/rubricas/:idRubrica/nueva-version/:idVersion" element={<PaginaNuevaRubrica />} />

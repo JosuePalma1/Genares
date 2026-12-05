@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Link, useParams, useSearchParams } from 'react-router-dom';
+import { Link, useLocation, useParams, useSearchParams } from 'react-router-dom';
 import {
   ArrowRight, ArrowUpRight, BookOpenCheck, CalendarClock, Check, CheckCircle2, ChevronDown, FileClock, FileSearch, GraduationCap,
   RefreshCw, UserRound, UsersRound,
@@ -853,8 +853,14 @@ export function PaginaDetalleTrabajoApi() {
             </ModalFormularioCatalogo>
           )}
           <p className="trabajo-api-description">Los estados, pendientes y calificaciones corresponden a las evaluaciones registradas.</p>
-          {(consultaEvaluaciones.consolidacion.estudiantes[0]?.etapas ?? []).map((etapa) => (
-            <div className="trabajo-api-stage" key={etapa.id}><strong>{etapa.orden}. {nombreEtapaResultado(etapa)}</strong><span>{estadoAcademicoLegible(etapa.estado)}</span></div>
+          {etapasConsolidadas.map((etapa) => (
+            <div className="trabajo-api-stage" key={etapa.id}>
+              <div className="trabajo-etapa-encabezado">
+                <strong>{etapa.orden}. {nombreEtapaResultado(etapa)}</strong>
+                <span>{estadoAcademicoLegible(etapa.estado)}</span>
+              </div>
+              <AccesosRubricasCerradas trabajo={trabajo} etapa={etapa} resultados={resultadosPorEstudiante} />
+            </div>
           ))}
         </section>
       )}
@@ -913,6 +919,44 @@ function nombreEtapaResultado(etapa) {
   if (etapa.tipo === 'ESCRITA') return 'Escrita';
   if (etapa.tipo === 'ORAL') return 'Oral';
   return etapa.nombre;
+}
+
+function AccesosRubricasCerradas({ trabajo, etapa, resultados }) {
+  const { pathname, search } = useLocation();
+  const miembros = new Map(trabajo.miembrosTribunal.map((miembro) => [miembro.idMiembroTribunal, miembro]));
+  const compartida = etapa.alcance === 'TRABAJO_COMPARTIDO';
+  if (compartida ? !['ESCRITA', 'PERSONALIZADA'].includes(etapa.tipo)
+    : etapa.alcance !== 'ESTUDIANTE_INDIVIDUAL' || !['ORAL', 'PERSONALIZADA'].includes(etapa.tipo)) return null;
+  const vistas = new Map();
+  for (const resultado of resultados.values()) {
+    const etapaEstudiante = resultado.etapas.find(({ id }) => id === etapa.id);
+    for (const evaluacion of etapaEstudiante?.evaluaciones ?? []) {
+      if (evaluacion.estado !== 'CERRADA' || !evaluacion.idMiembroTribunal) continue;
+      const estudiante = resultado.estudiante;
+      const miembro = etapaEstudiante.evaluadoresEsperados?.find(({ idMiembroTribunal }) =>
+        idMiembroTribunal === evaluacion.idMiembroTribunal) ?? miembros.get(evaluacion.idMiembroTribunal);
+      const ruta = compartida ? 'escrita' : `oral/${estudiante.id}`;
+      const parametros = new URLSearchParams({
+        etapa: etapa.id, evaluador: evaluacion.idMiembroTribunal,
+        vista: 'independiente', modo: 'consulta', volver: `${pathname}${search}`,
+      });
+      const destino = `/evaluaciones/${trabajo.id}/${ruta}?${parametros}`;
+      vistas.set(destino, {
+        evaluador: miembro ? nombre(miembro) : 'Miembro del tribunal',
+        estudiante: !compartida && trabajo.estudiantes.length > 1 ? nombre(estudiante) : '',
+      });
+    }
+  }
+  if (!vistas.size) return null;
+  return <ul className="trabajo-rubricas-cerradas">
+    {[...vistas].map(([destino, { evaluador, estudiante }]) => <li key={destino}>
+      <span>{evaluador}{estudiante && ` / ${estudiante}`}</span>
+      <Link to={destino} target="_blank" rel="noopener noreferrer" className="button button-sm button-outline"
+        aria-label={`Ver rúbrica calificada de ${evaluador}${estudiante ? ` para ${estudiante}` : ''} en otra pestaña`}>
+        Ver rúbrica calificada <ArrowUpRight size={15} aria-hidden="true" />
+      </Link>
+    </li>)}
+  </ul>;
 }
 
 function EnlaceResultadoTrabajo({ trabajoId, estudiante }) {

@@ -17,7 +17,7 @@ function renderizar(props = {}, ruta = '/dashboard') {
 }
 
 const OPCIONES_ANEXO_A = ['Inicio', 'Trabajos de titulación', 'Cronograma', 'Mis evaluaciones', 'Rúbricas',
-  'Seguimiento', 'Resultados', 'Documentos', 'Configuración general', 'Auditoría'];
+  'Seguimiento', 'Resultados', 'Rúbricas y actas', 'Configuración general', 'Auditoría'];
 
 describe('barra lateral de Genares', () => {
   it('incluye las opciones de la matriz de navegación y configuración en su orden', () => {

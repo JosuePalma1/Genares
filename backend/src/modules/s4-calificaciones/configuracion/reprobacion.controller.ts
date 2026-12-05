@@ -76,17 +76,30 @@ export class ReprobacionController {
   }
   @Get()
   async listar(@Query() filtro: ConsultarTrabajosDto, @Req() r: SolicitudConIdentidad) {
-    const pagina = await this.trabajos.listarPaginaDesarrolloLocal(actorValidadoDe(r), {
-      ...filtro,
-      periodo: 'TODOS',
-      limite: '10',
-    });
-    const elementos = [];
-    for (const t of pagina.elementos) elementos.push(...(await this.casos(t, r)));
+    const actor = actorValidadoDe(r);
+    const limite = 10;
+    const casos = [];
+    let paginaTrabajos = 1;
+    let paginasTrabajos: number;
+    do {
+      const { elementos, paginacion } = await this.trabajos.listarPaginaDesarrolloLocal(actor, {
+        ...filtro,
+        periodo: 'TODOS',
+        pagina: String(paginaTrabajos),
+        limite: '100',
+      });
+      for (const trabajo of elementos) casos.push(...(await this.casos(trabajo, r)));
+      paginasTrabajos = paginacion.paginas;
+      paginaTrabajos += 1;
+    } while (paginaTrabajos <= paginasTrabajos);
+    const total = casos.length;
+    const paginas = Math.max(1, Math.ceil(total / limite));
+    const pagina = Math.min(paginas, Math.max(1, Number(filtro.pagina) || 1));
+    const elementos = casos.slice((pagina - 1) * limite, pagina * limite);
     const periodos = await this.db.query(
       'SELECT id,codigo,fecha_inicio::text AS inicio FROM gen.periodo_academico ORDER BY fecha_inicio DESC NULLS LAST',
     );
-    return { elementos, paginacion: pagina.paginacion, periodos };
+    return { elementos, paginacion: { pagina, paginas, total, limite }, periodos };
   }
   @Post(':id/:estudiante')
   async diferir(

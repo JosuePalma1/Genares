@@ -76,6 +76,7 @@ export function TarjetaSolicitud({ solicitud, puedeAutorizar, ocupado, alAprobar
 export default function PaginaCorrecciones() {
   const [estado, establecerEstado] = useState('PENDIENTE');
   const [datos, establecerDatos] = useState({ cargando: true, error: null, solicitudes: [], capacidades: null });
+  const [revisionReprobacion, actualizarReprobacion] = useState(0);
   const [ocupado, establecerOcupado] = useState(false);
 
   const cargar = useCallback(async (signal) => {
@@ -144,9 +145,9 @@ export default function PaginaCorrecciones() {
         title="Solicitudes"
         description="Correcciones extraordinarias de evaluaciones cerradas (RF-36). Solo se aplican tras la aprobación de un autorizador; la nota anterior se conserva."
         breadcrumbs={[{ etiqueta: 'Inicio', to: '/dashboard' }, { etiqueta: 'Auditoría' }, { etiqueta: 'Solicitudes de corrección' }]}
-        actions={<button className="button button-outline" type="button" disabled={datos.cargando} onClick={() => cargar()}><RefreshCw size={16} aria-hidden="true" /> Actualizar</button>}
+        actions={<button className="button button-outline" type="button" disabled={datos.cargando} onClick={() => { actualizarReprobacion((revision) => revision + 1); void cargar(); }}><RefreshCw size={16} aria-hidden="true" /> Actualizar</button>}
       />
-      {datos.capacidades?.puedeAutorizar && <SolicitudesReprobacion />}
+      {datos.capacidades?.puedeAutorizar && <SolicitudesReprobacion revision={revisionReprobacion} />}
       <section className="seguimiento-api-section seguimiento-api-filters" aria-label="Filtro de solicitudes">
         <div className="field">
           <label htmlFor="correcciones-estado">Estado</label>

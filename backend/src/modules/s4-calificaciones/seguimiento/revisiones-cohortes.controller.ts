@@ -1,5 +1,5 @@
 import { BadRequestException, Body, Controller, ForbiddenException, Get, Param, Post, Put, Req } from '@nestjs/common';
-import { ArrayMaxSize, ArrayMinSize, IsArray, IsIn, IsInt, IsString, Matches, Max, MaxLength, Min, MinLength, ValidateIf } from 'class-validator';
+import { ArrayMaxSize, ArrayMinSize, IsArray, IsIn, IsInt, IsOptional, IsString, Matches, Max, MaxLength, Min, MinLength, ValidateIf } from 'class-validator';
 import { actorValidadoDe, SolicitudConIdentidad } from '../../../common/api/identidad-api';
 import { RequiereCapacidades } from '../../../common/api/metadatos-api';
 import {
@@ -33,6 +33,9 @@ class GuardarListadoCohortesDto {
 
   @IsArray() @ArrayMinSize(1) @ArrayMaxSize(10000)
   registros!: Array<Record<string, unknown>>;
+
+  @IsOptional() @IsString() @MaxLength(13981016) @Matches(/^[A-Za-z0-9+/]+={0,2}$/)
+  libroBase64?: string;
 
   @IsInt() @Min(0) @Max(2147483646)
   version!: number;

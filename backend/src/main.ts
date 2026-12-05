@@ -7,8 +7,11 @@ import { instalarIdentidadDesarrolloLocal } from './common/api/identidad-desarro
 
 async function iniciarAplicacion(): Promise<void> {
   const aplicacion = await NestFactory.create<NestExpressApplication>(AppModule);
-  const { json } = require('express') as { json: (opciones: { limit: string }) => unknown };
-  aplicacion.use('/api/v1/seguimiento/cohortes/revisiones/listados', json({ limit: '5mb' }));
+  const { json } = require('express') as { json: (opciones: { limit: string }) => (...argumentos: unknown[]) => void };
+  const procesarListado = json({ limit: '22mb' });
+  // Nest identifica su lector JSON por nombre. El lector de archivos solo cubre esta ruta.
+  aplicacion.use('/api/v1/seguimiento/cohortes/revisiones/listados',
+    (...argumentos: unknown[]) => procesarListado(...argumentos));
   aplicacion.enableShutdownHooks();
   configurarAplicacionApi(aplicacion);
   await instalarIdentidadDesarrolloLocal(aplicacion, process.env, async () => {

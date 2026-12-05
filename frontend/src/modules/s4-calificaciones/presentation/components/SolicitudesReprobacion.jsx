@@ -1,4 +1,5 @@
 ﻿import { useEffect, useState } from 'react';
+import { Paginador } from './Paginador';
 import { Link } from 'react-router-dom';
 import { getJsonApi, postJsonApi } from '../services/clienteHttp';
 
@@ -54,20 +55,28 @@ function Caso({caso,periodos}) {
     {error && <p role="alert">{error}</p>}
   </article>;
 }
-export function SolicitudesReprobacion() {
-  const [pagina,setPagina]=useState(1);
-  const [datos,setDatos]=useState(null);
-  const [error,setError]=useState('');
-  useEffect(()=>{
-    const abort=new AbortController();setDatos(null);setError('');
-    getJsonApi('/solicitudes/reprobacion?pagina='+pagina,{signal:abort.signal}).then(setDatos).catch(e=>{if(!abort.signal.aborted)setError(e.message);});
-    return ()=>abort.abort();
-  },[pagina]);
-  return <section className="card configuracion-general"><h2>Solicitudes por reprobación</h2>
+export function SolicitudesReprobacion({ revision }) {
+  const [pagina, setPagina] = useState(1);
+  const [datos, setDatos] = useState(null);
+  const [error, setError] = useState('');
+  const [cargando, setCargando] = useState(true);
+  useEffect(() => {
+    const abort = new AbortController();
+    setCargando(true);
+    setError('');
+    getJsonApi('/solicitudes/reprobacion?pagina=' + pagina, { signal: abort.signal })
+      .then(setDatos)
+      .catch((e) => { if (!abort.signal.aborted) setError(e.message); })
+      .finally(() => { if (!abort.signal.aborted) setCargando(false); });
+    return () => abort.abort();
+  }, [pagina, revision]);
+
+  return <section className="seguimiento-api-section" aria-labelledby="solicitudes-reprobacion">
+    <header className="seguimiento-api-section-heading"><h2 id="solicitudes-reprobacion">Solicitudes por reprobación</h2></header>
     {error && <p role="alert">{error}</p>}
-    {datos?.elementos.map(c=><Caso key={c.proceso+c.estudiante} caso={c} periodos={datos.periodos}/>)}
-    {datos && !datos.elementos.length && <p>Sin casos de reprobación entre los trabajos de esta página.</p>}
-    {datos?.paginacion.paginas>1 && <div className="config-acciones"><button disabled={pagina===1} onClick={()=>setPagina(p=>p-1)}>Anterior</button>
-      <span>Página {pagina} de {datos.paginacion.paginas}</span><button disabled={pagina>=datos.paginacion.paginas} onClick={()=>setPagina(p=>p+1)}>Siguiente</button></div>}
+    {cargando && !datos && <p role="status">Consultando casos de reprobación…</p>}
+    {datos?.elementos.map((caso) => <Caso key={caso.proceso + caso.estudiante} caso={caso} periodos={datos.periodos} />)}
+    {!cargando && !error && datos?.elementos.length === 0 && <p>No hay casos de reprobación.</p>}
+    <Paginador paginacion={datos?.paginacion} alCambiar={setPagina} deshabilitado={cargando} etiqueta="Páginas de casos de reprobación" />
   </section>;
 }

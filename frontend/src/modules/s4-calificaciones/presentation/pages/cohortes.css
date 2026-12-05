@@ -254,3 +254,47 @@
   text-decoration: underline;
   cursor: pointer;
 }
+
+
+.cohortes-editor-libro { min-width: 0; }
+.cohortes-editor-acciones {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin-block: 0.75rem;
+}
+.cohortes-cuadricula {
+  max-width: 100%;
+  max-height: 65vh;
+  overflow: auto;
+}
+.cohortes-cuadricula table {
+  border-collapse: separate;
+  border-spacing: 0;
+  width: max-content;
+  min-width: 100%;
+}
+.cohortes-cuadricula th, .cohortes-cuadricula td {
+  border-inline-end: 1px solid var(--color-border);
+  border-bottom: 1px solid var(--color-border);
+}
+.cohortes-cuadricula th {
+  padding: 0.4rem 0.65rem;
+  background: var(--color-surface-subtle, #eef2f6);
+}
+.cohortes-cuadricula thead th { position: sticky; top: 0; z-index: 1; }
+.cohortes-cuadricula input {
+  width: 10rem;
+  padding: 0.35rem;
+  border: 1px solid transparent;
+  color: inherit;
+  background: transparent;
+}
+.cohortes-cuadricula input:focus {
+  border-color: var(--color-action-primary);
+  outline: 2px solid var(--color-action-primary);
+  outline-offset: -2px;
+}
+
+.cohortes-editor-buscador { max-width: 28rem; margin-bottom: 0.75rem; }

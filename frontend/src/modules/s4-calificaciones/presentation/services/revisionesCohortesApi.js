@@ -8,11 +8,12 @@ export async function cargarCapacidadesCohortes({ signal, solicitar = getJsonApi
   return datos;
 }
 
-export async function consultarRevisionesCohortes(registros, solicitar = postJsonApi) {
+export async function consultarRevisionesCohortes(registros, solicitar = postJsonApi, opciones) {
   const cedulas = [...new Set(registros.map(({ cedula }) => cedula).filter(Boolean))];
   const revisiones = new Map();
   for (let inicio = 0; inicio < cedulas.length; inicio += 5000) {
-    const respuesta = await solicitar(`${RUTA}/consultar`, { cedulas: cedulas.slice(inicio, inicio + 5000) });
+    const consulta = { cedulas: cedulas.slice(inicio, inicio + 5000) };
+    const respuesta = opciones ? await solicitar(`${RUTA}/consultar`, consulta, opciones) : await solicitar(`${RUTA}/consultar`, consulta);
     for (const revision of respuesta) revisiones.set(revision.cedula, revision);
   }
   return revisiones;
