@@ -121,14 +121,24 @@ function normalizarMatricula(valor) {
 
 function identificarCamposOpcionales(celdas) {
   let pensum;
+  const nombres = {};
+  const campos = {
+    apellido_1: ['primer apellido', 'apellido 1', 'apellido_1'],
+    apellido_2: ['segundo apellido', 'apellido 2', 'apellido_2'],
+    nombre_1: ['primer nombre', 'nombre 1', 'nombre_1'],
+    nombre_2: ['segundo nombre', 'nombre 2', 'nombre_2'],
+    nombreCompleto: ['apellidos y nombres', 'nombres y apellidos', 'nombre completo', 'estudiante'],
+  };
   const matriculas = new Map();
   for (const [columna, celda] of celdas) {
     const titulo = normalizar(celda.texto);
+    const campo = Object.keys(campos).find((clave) => campos[clave].includes(titulo));
+    if (campo) nombres[campo] = columna;
     if (['pensum', 'malla', 'pensum / malla', 'malla curricular'].includes(titulo)) pensum = columna;
     const periodo = /^(?:matricul(?:a|ado|ada)(?: vigente| actual)?\s*[:–-]?\s*)?\(?(20\d{2}-[12])\)?$/.exec(titulo)?.[1];
     if (periodo) matriculas.set(periodo, columna);
   }
-  return { pensum, matriculas };
+  return { pensum, matriculas, nombres };
 }
 
 function normalizarFila(fila, celdas, columnas, opcionales, fechas) {
@@ -157,7 +167,16 @@ function normalizarFila(fila, celdas, columnas, opcionales, fechas) {
   if (periodoIngreso && periodoGraduacion && periodoGraduacion < periodoIngreso) incidencias.push('graduacion_anterior_al_ingreso');
   if (periodoIngreso && ultimoPeriodoObservado && ultimoPeriodoObservado < periodoIngreso) incidencias.push('observacion_anterior_al_ingreso');
   if (original.graduacion && original.observacion) incidencias.push('graduacion_y_observacion');
+  const nombres = Object.fromEntries(Object.entries(opcionales.nombres).flatMap(([campo, columna]) => {
+    const valor = celdas.get(columna)?.texto;
+    return valor ? [[campo, valor]] : [];
+  }));
+  if (!nombres.nombreCompleto) {
+    const nombreCompleto = ['apellido_1', 'apellido_2', 'nombre_1', 'nombre_2'].map((campo) => nombres[campo]).filter(Boolean).join(' ');
+    if (nombreCompleto) nombres.nombreCompleto = nombreCompleto;
+  }
   return {
+    ...nombres,
     fila, cedula, periodoIngreso, tipoIngreso, periodoGraduacion, ultimoPeriodoObservado, original, incidencias,
     ...(semestresBase ? { semestresBase } : {}),
     ...(Object.keys(matriculasAlCorte).length ? { matriculasAlCorte } : {}),
@@ -208,10 +227,17 @@ async function leerLibroMatricula(archivo) {
   return { hojas, cadenas, fechas };
 }
 
-export async function importarCohortesExcel(archivo) {
+export async function importarCohortesExcel(archivo, carrera) {
   const { hojas, cadenas, fechas } = await leerLibroMatricula(archivo);
-  let resultado;
+  const candidatas = [];
+  const codigo = carrera?.codigo.replace(/^DEV-/, '').toUpperCase();
+  const nombreCarrera = carrera ? normalizar(carrera.nombre).replace(/ \(dev\)$/, '') : '';
+  const reconocer = (nombre) => /\bsoftware\b/.test(nombre) ? 'SOFT'
+    : /\bti\b|tecnologias? de la informacion/.test(nombre) ? 'TI' : null;
   for (const { nombre, filas } of hojas) {
+    const titulo = normalizar(nombre ?? '');
+    if (carrera && /ingenieria en sistemas|\bpao ?19\b/.test(titulo)) continue;
+    if (carrera && reconocer(titulo) && reconocer(titulo) !== codigo) continue;
     let columnas, opcionales;
     const registros = [];
     for (const fila of filas) {
@@ -225,9 +251,15 @@ export async function importarCohortesExcel(archivo) {
       if (registro) registros.push(registro);
     }
     if (!columnas || !registros.length) continue;
-    if (resultado) throw new Error('El Excel tiene más de una hoja con listados de estudiantes.');
-    resultado = { hoja: nombre, carrera: 'Tecnologías de la Información', registros };
+    candidatas.push({ hoja: nombre, carrera: carrera?.nombre ?? 'Tecnologías de la Información', registros });
   }
+  const coincidencias = carrera ? candidatas.filter(({ hoja }) => {
+    const titulo = normalizar(hoja ?? '');
+    return reconocer(titulo) === codigo || titulo === nombreCarrera;
+  }) : [];
+  const seleccion = coincidencias.length ? coincidencias : candidatas;
+  if (seleccion.length > 1) throw new Error('El Excel contiene varias hojas posibles. Conserva solo la hoja que corresponde a la carrera seleccionada.');
+  const [resultado] = seleccion;
   if (!resultado) throw new Error('No se encontró una hoja con los encabezados del listado de matrícula y filas de estudiantes.');
 
   const cantidadPorCedula = new Map();

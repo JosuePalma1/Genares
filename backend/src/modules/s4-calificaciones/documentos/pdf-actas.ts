@@ -131,7 +131,7 @@ export function rellenarActa(formato: FormatoActa, cambios: readonly CambioActa[
   return bloques;
 }
 
-export function dibujarActaPdf(formato: FormatoActa, cambios: readonly CambioActa[], titulo = `Acta ${formato}`): Promise<Buffer> {
+export function dibujarActaPdf(formato: FormatoActa, cambios: readonly CambioActa[], titulo = `Acta ${formato}`, notasTribunal: string[][] = []): Promise<Buffer> {
   const { margenes } = ACTAS[formato];
   const bloques = rellenarActa(formato, cambios);
   const doc = crearDocumento(titulo, margenes);
@@ -142,7 +142,9 @@ export function dibujarActaPdf(formato: FormatoActa, cambios: readonly CambioAct
     if (bloque.tipo === 'parrafo') {
       parrafo(doc, bloque.texto, { negrita: bloque.negrita, tamano: 11, alineacion: bloque.alineacion, despues: bloque.despues ?? 2 });
     } else if (bloque.tipo === 'tabla') {
-      tabla(doc, bloque.filas, { anchos: [ancho * 0.5, ancho * 0.22, ancho * 0.28], centradas: [1, 2], cabecera: 0, negritas: [0], tamano: 10 });
+      const filas = formato === 'PAT-04-F-017' && notasTribunal.length
+        ? [...bloque.filas.slice(0, 1), ...notasTribunal, ...bloque.filas.slice(1)] : bloque.filas;
+      tabla(doc, filas, { anchos: [ancho * 0.5, ancho * 0.22, ancho * 0.28], centradas: [1, 2], cabecera: 0, negritas: [0], tamano: 10 });
       doc.y += 12;
     } else if (bloque.tipo === 'firmas') {
       for (const fila of bloque.filas) {

@@ -83,8 +83,8 @@ export default function PaginaModalidades() {
     : modalidadesPrototipo.map((modalidad) => ({ ...modalidad, fuenteDatos: 'prototipo' }));
 
   const columnas = useMemo(() => [
-    { key: 'codigo', label: 'Código', sortable: true, render: (modalidad) => <span className="tabla-catalogo-codigo">{modalidad.codigo}</span> },
-    { key: 'nombre', label: 'Nombre', sortable: true },
+    { key: 'codigo', label: 'Código', render: (modalidad) => <span className="tabla-catalogo-codigo">{modalidad.codigo}</span> },
+    { key: 'nombre', label: 'Nombre' },
     {
       key: 'familiaRubricas', label: 'Familia de rúbricas',
       render: (modalidad) => esApi
@@ -94,7 +94,7 @@ export default function PaginaModalidades() {
         : <span className="tabla-catalogo-muted">No disponible</span>,
     },
     {
-      key: 'estaActivo', label: 'Estado', sortable: true,
+      key: 'estaActivo', label: 'Estado',
       sortValue: (modalidad) => modalidad.estaActivo,
       render: (modalidad) => <InsigniaEstado estado={modalidad.estaActivo ? 'ACTIVA' : 'INACTIVA'} tono={modalidad.estaActivo ? 'success' : 'neutral'}>
         {modalidad.estaActivo ? 'Activa' : 'Inactiva'}

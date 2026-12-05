@@ -54,9 +54,16 @@ export class DocumentosService {
   }
 
   async contexto(trabajoId: string, actor: string, puedeEmitirDocumentos = false, puedeConsultarDemostracion = false) {
-    const [datos, configuracion] = await Promise.all([
+    const [datos, configuracion, archivadas] = await Promise.all([
       this.evaluaciones.datosDocumentales(trabajoId, actor, puedeConsultarDemostracion),
       this.valorNotaMinima(trabajoId),
+      this.db.query(...conAlcance(`SELECT ar.id, ar.numero, ar.revision, ar.id_estudiante AS "estudianteId"
+        FROM s4.actas_archivadas ar
+        JOIN s4.procesos_evaluacion proceso ON proceso.id = ar.id_proceso_evaluacion AND proceso.estado_registro = 1
+        JOIN s2.asignacion_tema t ON t.id = proceso.asignacion_tema_id
+        LEFT JOIN gen.carrera c ON c.id = ar.id_carrera
+        WHERE ar.estado_registro = 1 AND t.id = $2 AND ($3::boolean OR ${accesoAmbito})
+        ORDER BY ar.generado_en DESC, ar.id`, [actor, trabajoId, puedeConsultarDemostracion])),
     ]);
     const escala = datos.rubrica.escalaFinal ?? 10;
     const umbral = notaMinimaEnEscala(configuracion.valor, escala);
@@ -65,7 +72,11 @@ export class DocumentosService {
       actas: datos.estudiantes.map((estudiante: { id: string }) => {
         const pendientes = pendientesActa(datos, estudiante.id);
         const resultado = resultadoFinalActa(datos, estudiante.id);
-        return { estudianteId: estudiante.id, estadoConsolidacion: (datos.consolidacion.estudiantes as Array<Record<string, any>>)
+        return { estudianteId: estudiante.id,
+          archivadas: (archivadas as Array<{ id: string; numero: string; revision: number; estudianteId: string }>)
+            .filter((acta) => acta.estudianteId === estudiante.id)
+            .map(({ id, numero, revision }) => ({ id, numero, revision })),
+          estadoConsolidacion: (datos.consolidacion.estudiantes as Array<Record<string, any>>)
           .find((c) => c.estudiante.id === estudiante.id)?.estado ?? 'SIN_EVALUACIONES',
           calificacionFinal: resultado?.calificacion ?? null, escala: escala.toFixed(2),
           notaMinimaProvisional: umbral,
@@ -128,6 +139,7 @@ export class DocumentosService {
   }
 
   async emitir(trabajoId: string, estudianteId: string, dto: FormatoActaDto, actor: string, puedeConsultarDemostracion = false) {
+    if (dto.formato !== 'PAT-04-F-017') throw new ConflictException('Las actas nuevas se emiten con el formato PAT-04-F-017.');
     const datos = await this.evaluaciones.datosDocumentales(trabajoId, actor, puedeConsultarDemostracion);
     const pendientes = pendientesActa(datos, estudianteId);
     if (pendientes.length) throw new ConflictException({ message: 'No se puede generar todavía el documento interno.', details: pendientes });

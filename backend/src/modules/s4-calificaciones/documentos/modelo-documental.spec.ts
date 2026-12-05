@@ -43,15 +43,16 @@ describe('Documentos de rúbricas y actas internas', () => {
       carreraCodigo: 'TI', formato: 'PAT-01-F-019' as const, actor: 'prueba',
       notaFinal: '9.00', notaMinimaAplicada: '7.00', aprobado: true,
     };
-    const acta = { id: 'acta', numero: '007-2026-2-TI' };
+    const acta = { id: 'acta', numero: '2026-2-TI-007' };
     const query = jest.fn().mockResolvedValueOnce([{ id: 'proceso' }]).mockResolvedValueOnce([])
       .mockResolvedValueOnce([]).mockResolvedValueOnce([{ ultimo: 7 }]).mockResolvedValueOnce([acta]);
     const render = jest.fn().mockResolvedValue(Buffer.from('%PDF-'));
     await expect(archivarActaEn({ query } as never, datos, render)).resolves.toMatchObject({ ...acta, reimpresa: false });
     expect(query.mock.calls[3][1]).toEqual(['c', '2026-2']);
     expect(render).toHaveBeenCalledWith(acta.numero);
-    const reimpresion = jest.fn().mockResolvedValueOnce([{ id: 'proceso' }]).mockResolvedValueOnce([acta]);
-    await expect(archivarActaEn({ query: reimpresion } as never, datos, render)).resolves.toMatchObject({ ...acta, reimpresa: true });
+    const historica = { ...acta, numero: '007-2026-2-TI' };
+    const reimpresion = jest.fn().mockResolvedValueOnce([{ id: 'proceso' }]).mockResolvedValueOnce([historica]);
+    await expect(archivarActaEn({ query: reimpresion } as never, datos, render)).resolves.toMatchObject({ ...historica, reimpresa: true });
     expect(reimpresion).toHaveBeenCalledTimes(2);
     expect(render).toHaveBeenCalledTimes(1);
   });

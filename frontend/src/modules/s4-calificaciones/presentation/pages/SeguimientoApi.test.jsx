@@ -168,30 +168,29 @@ describe('pantallas de seguimiento integradas con la API', () => {
     expect(html).toContain('/cronograma?carreraId=c-red');
   });
 
-  it('conserva las tarjetas y las barras mientras muestra que el filtro está cargando', () => {
+  it('conserva las tarjetas y las barras mientras se aplica el filtro', () => {
     usarResumenSeguimientoApi.mockReturnValue({ ...resumenBase(), actualizando: true });
     const html = renderizar(<DashboardSeguimientoApi />);
-    expect(html).toContain('Cargando…');
+    expect(html).toContain('aria-busy="true"');
     expect(html).toContain('Trabajos registrados');
     expect(html).toContain('inicio-estados-barra');
     expect(html).toContain('No hay programaciones registradas');
   });
 
-  it('Secretaría muestra el mismo expediente, tutores, programación, resultado y acta API', () => {
+  it('Secretaría prioriza el seguimiento reciente y concentra los documentos en una acción', () => {
     const html = renderizar(<SecretariaSeguimientoApi />);
-    expect(html).toContain('Trabajos');
     expect(html).toContain('Andrea Mendoza');
     expect(html).toContain('9.00 / 10.00');
-    expect(html).toContain('Ana Pérez');
     expect(html).toContain('28/10/2026');
-    expect(html).toContain('001-2026-2-TI');
-    expect(html).toContain('Abrir acta PDF 001-2026-2-TI');
-    expect(html).toContain('Ver rúbrica PDF de Andrea Mendoza · María López');
+    expect(html).toContain('Buscar en Consulta e historial');
+    expect(html).toContain('Buscar trabajo, estudiante o tutor');
+    expect(html).toContain('Actualizar');
+    expect(html).toContain('Rúbricas y actas');
     expect(html).toContain(`/trabajos/${ids.ti}`);
-    expect(html).toContain('href="/documentos"');
-    expect(html).toContain(`trabajoId=${ids.ti}`);
-    expect(usarSeguimientoTrabajosApi).toHaveBeenCalledWith({ pagina: 1, limite: 25 });
-    expect(usarActasPaginadasApi).toHaveBeenCalledWith({ pagina: 1, limite: 10, periodo: '2026-2' }, { esperar: false });
+    expect(html).not.toContain('Abrir acta PDF');
+    expect(html).not.toContain('Consulta sin edición académica');
+    expect(usarSeguimientoTrabajosApi).toHaveBeenCalledWith({ pagina: 1, limite: 25, seguimientoSecretaria: 'trabajos' });
+    expect(usarActasPaginadasApi).toHaveBeenCalledWith({ pagina: 1, limite: 10, periodo: '2026-2' }, { esperar: true });
   });
 
   it('Secretaría pagina los trabajos en el servidor', () => {
@@ -199,7 +198,7 @@ describe('pantallas de seguimiento integradas con la API', () => {
     const html = renderizar(<SecretariaSeguimientoApi />);
     expect(html).toContain('aria-label="Páginas de trabajos"');
     expect(html).toContain('1–25 de 60');
-    expect(html).toContain('60 trabajo(s)');
+    expect(html).toContain('60 trabajos');
   });
 
   it('Coordinación filtra TI y SOFT sin cambiar el universo de registros recibido', () => {
@@ -208,11 +207,15 @@ describe('pantallas de seguimiento integradas con la API', () => {
     expect(html).toContain('DEV-SOFT-001');
     expect(html).toContain('<option value="TI">TI</option>');
     expect(html).toContain('<option value="SOFT">SOFT</option>');
-    expect(html).toContain('2 trabajo(s)');
+    expect(html).toContain('<div class="coordinacion-filtros-cabecera"><p role="status">2 trabajos</p>');
     expect(usarSeguimientoTrabajosApi).toHaveBeenCalledWith({ pagina: 1, limite: 25 });
     expect(html).toContain('coordinacion-api-carrera');
-    expect(html).toContain('Ver rúbrica PDF de Mateo Alcívar · José Mora');
-    expect(html).toContain('Abrir acta PDF 001-2026-2-TI');
+    expect(html).toContain('Ver expediente');
+    expect(html).toContain('vista=independiente');
+    expect(html).not.toContain('Actas archivadas');
+    expect(html).not.toContain('/documentos?trabajoId=');
+    expect(html).not.toContain('/resultados/');
+    expect(usarActasPaginadasApi).not.toHaveBeenCalled();
     expect(html).not.toContain('Ver rúbrica PDF de Sofía Vera');
   });
 

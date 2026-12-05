@@ -39,7 +39,7 @@ describe('barra lateral de Genares', () => {
     const hijos = (clave) => NAVEGACION.flatMap((grupo) => grupo.elementos)
       .find((elemento) => elemento.clave === clave).hijos.map((hijo) => hijo.etiqueta);
     expect(hijos('rubricas')).toEqual(['Rúbricas y versiones', 'Modalidades', 'Carreras (consulta)']);
-    expect(hijos('seguimiento')).toEqual(['Coordinación', 'Secretaría', 'Cohortes de TI', 'Finalización del trabajo']);
+    expect(hijos('seguimiento')).toEqual(['Coordinación', 'Secretaría', 'Cohortes', 'Finalización del trabajo']);
   });
 
   it('ya no quedan opciones pendientes: todas las vistas del menú tienen pantalla', () => {
@@ -91,9 +91,8 @@ describe('barra lateral de Genares', () => {
     expect(renderizar({}, '/resultados/t/e')).toMatch(/class="active"[^>]*href="\/consulta"/);
   });
 
-  it('distingue los accesos simulados de la identidad local de desarrollo', () => {
-    expect(renderizar({ identidadLocal: true })).toContain('Accesos simulados');
-    expect(renderizar({ identidadLocal: false })).not.toContain('Accesos simulados');
+  it('la navegación no muestra el aviso de accesos simulados', () => {
+    expect(renderizar()).not.toContain('Accesos simulados');
   });
 });
 

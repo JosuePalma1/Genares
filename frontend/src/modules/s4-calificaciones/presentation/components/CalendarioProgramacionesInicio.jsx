@@ -47,7 +47,7 @@ function ModalSustentacionesDelDia({ fecha, sesiones, alCerrar }) {
   );
 }
 
-export function CalendarioProgramacionesInicio({ periodo, total, carreraId, actualizando }) {
+export function CalendarioProgramacionesInicio({ periodo, total, carreraId }) {
   const hoy = fechaHoyInstitucional();
   const [mes, establecerMes] = useState(() => hoy.slice(0, 7));
   const [seleccion, establecerSeleccion] = useState(null);
@@ -108,7 +108,6 @@ export function CalendarioProgramacionesInicio({ periodo, total, carreraId, actu
         <button className="button button-outline button-sm" type="button" onClick={() => establecerIntento((valor) => valor + 1)}>Reintentar</button>
       </div>}
       <div className="inicio-calendario-cuadricula" aria-busy={!actual}>
-        {!actual && !actualizando && <span className="inicio-cargando" role="status">Cargando…</span>}
         {DIAS_SEMANA.map((etiqueta) => <span key={etiqueta} className="inicio-calendario-semana" aria-hidden="true">{etiqueta}</span>)}
         {Array.from({ length: fin.getUTCDate() }, (_, indice) => {
           const dia = indice + 1;

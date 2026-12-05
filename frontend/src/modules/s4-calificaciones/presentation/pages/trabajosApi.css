@@ -627,3 +627,28 @@
 @media (max-width: 540px) {
   .trabajos-api-filtros-campos { padding-inline: 0.75rem; }
 }
+
+.trabajo-resultado-modal .modal-catalogo-controles {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+.trabajo-acceso-resultado {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  min-width: 2.25rem;
+  min-height: 2.25rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-primary);
+  cursor: pointer;
+  text-decoration: none;
+}
+
+.trabajo-acceso-resultado:hover svg {
+  transform: translate(2px, -2px);
+}

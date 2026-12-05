@@ -48,20 +48,6 @@
 .tabla-catalogo td { padding: .8rem .9rem; border-top: 1px solid var(--border, #e7ebf0); vertical-align: middle; }
 .tabla-catalogo tbody tr:hover { background: #f8fafc; }
 .tabla-catalogo-derecha { text-align: right; }
-.tabla-catalogo-orden {
-  display: inline-flex;
-  align-items: center;
-  gap: .4rem;
-  padding: 0;
-  border: 0;
-  background: none;
-  color: inherit;
-  font: inherit;
-  letter-spacing: inherit;
-  text-transform: inherit;
-  cursor: pointer;
-}
-.tabla-catalogo-orden:focus-visible { outline: 2px solid #3978c5; outline-offset: 3px; border-radius: .2rem; }
 .tabla-catalogo-codigo { font-variant-numeric: tabular-nums; font-weight: 700; white-space: nowrap; }
 .tabla-catalogo-muted,
 .tabla-catalogo-solo-lectura { color: var(--text-secondary, #536273); font-size: .84rem; }

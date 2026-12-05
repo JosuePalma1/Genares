@@ -1,3 +1,5 @@
+import { createReadStream } from 'node:fs';
+import { rutaRecursoDocumental } from '../documentos/pdf-dibujo';
 import { DataSource } from 'typeorm';
 import { consultarTextosCalificacion } from '../configuracion/textos-calificacion';
 import {
@@ -39,6 +41,16 @@ export class RubricasController {
   @RequiereCapacidades('rubricas:leer')
   listar(@Query() filtros: ConsultarRubricasDto) {
     return this.rubricas.listar(filtros);
+  }
+
+  @Get('plantilla-word')
+  @RequiereCapacidades('rubricas:leer')
+  plantillaWord() {
+    const nombre = 'RUBRICA DEFENSA TRABAJO IC 5 PUNTOS.docx';
+    return new StreamableFile(createReadStream(rutaRecursoDocumental(nombre)), {
+      type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+      disposition: `attachment; filename="${nombre}"`,
+    });
   }
 
   @Get('catalogos')

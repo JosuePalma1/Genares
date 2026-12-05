@@ -4,7 +4,7 @@ import { DialogoGenares } from '../components/dialogos';
 import { AlertaInstitucional, EncabezadoPagina, EstadoVacio } from '../components/interfaz';
 import { ModalFormularioCatalogo } from '../components/ModalFormularioCatalogo';
 import { ResumenCohortes } from '../components/ResumenCohortes';
-import { cargarCapacidadesCohortes, consultarRevisionesCohortes, guardarRevisionCohortes, resolverFilasRevisadas } from '../services/revisionesCohortesApi';
+import { cargarCarrerasCohortes, cargarListadoCohortes, guardarListadoCohortes, cargarCapacidadesCohortes, consultarRevisionesCohortes, guardarRevisionCohortes, resolverFilasRevisadas } from '../services/revisionesCohortesApi';
 import './seguimientoApi.css';
 import './cohortes.css';
 
@@ -38,14 +38,16 @@ export function agruparReporteCohortes(resultado, ingreso, tipo) {
     const regulares = filas.filter(({ elegibilidad }) => elegibilidad === 'regular');
     const plazos = { dentro: 0, depende_de_malla: 0, fuera: 0 };
     const estados = { en_curso: 0, desercion: 0, permanencia: 0, por_verificar: 0 };
-    for (const { estado, plazo } of regulares) {
-      if (estado === 'graduado') plazos[plazo] += 1;
+    const tramos = [0, 0, 0, 0];
+    for (const { estado, plazo, tramo } of regulares) {
+      if (tramo !== null && tramo !== undefined) tramos[tramo] += 1;
+      if (estado === 'graduado' && Object.hasOwn(plazos, plazo)) plazos[plazo] += 1;
       if (Object.hasOwn(estados, estado)) estados[estado] += 1;
     }
     const elegibilidadPendiente = filas.filter(({ elegibilidad }) => elegibilidad === 'por_verificar').length;
     const resumen = ['todos', 'regular'].includes(tipo) ? cohortes.get(periodoIngreso) : null;
     return {
-      periodoIngreso, filas: filas.length, ingresosRegulares: regulares.length, plazos, estados,
+      periodoIngreso, filas: filas.length, ingresosRegulares: regulares.length, plazos, estados, tramos,
       graduaciones: filas.filter(({ estado, duplicadoConciliado }) => estado === 'graduado' && !duplicadoConciliado).length,
       graduacionesRegulares: plazos.dentro + plazos.depende_de_malla + plazos.fuera,
       elegibilidadPendiente,
@@ -62,18 +64,19 @@ export function TablaCohortes({ filas, alRevisar }) {
   return (
     <div className="table-wrap" role="region" aria-label="Resultados de cohortes" tabIndex={0}>
       <table className="data-table responsive-table seguimiento-api-table cohortes-tabla">
-        <caption className="sr-only">Resultados de cohortes de TI por período de ingreso</caption>
+        <caption className="sr-only">Resultados de cohortes por período de ingreso</caption>
         <thead><tr>
           <th scope="col">Ingreso</th>
           <th scope="col">Registros</th>
           <th scope="col">Regulares incluidos</th>
           <th scope="col">Graduaciones informadas</th>
           <th scope="col">Plazo de regulares</th>
+          {['Plazo normal', '+1 semestre', '+2 semestres', '+3 semestres'].map((tramo) => <th scope="col" key={tramo}>{tramo}</th>)}
           <th scope="col">Matrícula de regulares</th>
           <th scope="col">Tasa de cohorte buena</th>
         </tr></thead>
         <tbody>{filas.map(({ periodoIngreso, filas: total, ingresosRegulares, graduaciones, graduacionesRegulares,
-          elegibilidadPendiente, plazos, estados, tasa, aplicaTasa, enCurso, filasPendientes }) => (
+          elegibilidadPendiente, plazos, estados, tramos = [0, 0, 0, 0], tasa, aplicaTasa, enCurso, filasPendientes }) => (
           <tr key={periodoIngreso ?? 'sin-periodo'}>
             <td data-label="Ingreso"><strong>{periodoIngreso ?? 'Sin período válido'}</strong></td>
             <td data-label="Registros">{formatearNumero.format(total)}{elegibilidadPendiente > 0 && (
@@ -95,6 +98,11 @@ export function TablaCohortes({ filas, alRevisar }) {
               <span>{plazos.depende_de_malla} dependen de malla</span>
               <span>{plazos.fuera} fuera del plazo</span>
             </> : 'No aplica'}</td>
+            {tramos.map((cantidad, indice) => (
+              <td key={indice} data-label={indice ? `Gracia +${indice}` : 'Plazo normal'}>
+                {ingresosRegulares ? `${cantidad} ( ${formatearTasa.format(cantidad / ingresosRegulares)} )` : 'No aplica'}
+              </td>
+            ))}
             <td data-label="Matrícula de regulares">{ingresosRegulares ? <>
               {estados.en_curso > 0 && <span>{estados.en_curso} {estados.en_curso === 1 ? 'activo regular' : 'activos regulares'}</span>}
               <span>{estados.desercion} {estados.desercion === 1 ? 'deserción confirmada' : 'deserciones confirmadas'}</span>
@@ -166,7 +174,98 @@ function RevisionElegibilidad({ periodo, casos, guardando, alCerrar, alGuardar }
   );
 }
 
-function ReporteCohortes({ puedeRevisar }) {
+function prepararListado(datos) {
+  const periodos = [...new Set([CORTE_SEGUIMIENTO, ...datos.registros.flatMap((registro) =>
+    [registro.periodoIngreso, registro.periodoGraduacion, registro.ultimoPeriodoObservado,
+      ...Object.keys(registro.matriculasAlCorte ?? {})]).filter(Boolean)])].sort().reverse();
+  return { ...datos, periodos };
+}
+
+const CAMPOS_EDITABLES = [
+  ['periodoIngreso', 'Período de ingreso'],
+  ['periodoGraduacion', 'Período de graduación'],
+  ['ultimoPeriodoObservado', 'Período en Observación'],
+];
+
+function EditorRegistroCohorte({ registros, guardando, alCerrar, alGuardar }) {
+  const [busqueda, establecerBusqueda] = useState('');
+  const [registro, establecerRegistro] = useState(null);
+  const coincidencias = busqueda.trim() ? registros.filter((fila) =>
+    fila.cedula.includes(busqueda.trim()) || String(fila.fila) === busqueda.trim()
+    || (fila.nombreCompleto ?? '').toLowerCase().includes(busqueda.trim().toLowerCase())).slice(0, 20) : [];
+  return (
+    <ModalFormularioCatalogo abierto titulo="Editar registro" etiquetaSeccion="" alCerrar={alCerrar}
+      guardando={guardando} textoGuardar="Guardar cambios" deshabilitarGuardar={!registro}
+      alEnviar={(evento) => { evento.preventDefault(); if (registro) alGuardar(registro); }}>
+      <div className="field">
+        <label htmlFor="cohorte-editar-buscar">Buscar por nombre, cédula o fila</label>
+        <input id="cohorte-editar-buscar" className="input" type="search" value={busqueda}
+          onChange={(evento) => { establecerBusqueda(evento.target.value); establecerRegistro(null); }} />
+      </div>
+      <div className="field">
+        <label htmlFor="cohorte-editar-fila">Registro</label>
+        <select id="cohorte-editar-fila" className="select" value={registro?.fila ?? ''}
+          onChange={(evento) => establecerRegistro(coincidencias.find(({ fila }) => String(fila) === evento.target.value) ?? null)}>
+          <option value="">Seleccionar registro</option>
+          {coincidencias.map((fila) => <option key={fila.fila} value={fila.fila}>
+            Fila {fila.fila} · {fila.nombreCompleto || fila.cedula} · {fila.periodoIngreso}
+          </option>)}
+        </select>
+      </div>
+      {registro && <>
+        {CAMPOS_EDITABLES.map(([campo, etiqueta]) => <div className="field" key={campo}>
+          <label htmlFor={`cohorte-editar-${campo}`}>{etiqueta}</label>
+          <input id={`cohorte-editar-${campo}`} className="input" pattern="20[0-9]{2}-[12]" placeholder="2026-1"
+            value={registro[campo] ?? ''} onChange={(evento) => establecerRegistro({ ...registro, [campo]: evento.target.value || null })} />
+        </div>)}
+        <div className="field"><label htmlFor="cohorte-editar-tipo">Tipo de ingreso</label>
+          <select className="select" id="cohorte-editar-tipo" value={registro.tipoIngreso ?? ''}
+            onChange={(evento) => establecerRegistro({ ...registro, tipoIngreso: evento.target.value || null, tipoOriginal: '' })}>
+            <option value="">Sin indicar</option>
+            {TIPOS_REVISION.map(([valor, etiqueta]) => <option value={valor} key={valor}>{etiqueta}</option>)}
+          </select>
+        </div>
+        <div className="field">
+          <label htmlFor="cohorte-editar-semestres">Semestres de la malla</label>
+          <select className="select" id="cohorte-editar-semestres" value={registro.semestresBase ?? ''}
+            onChange={(evento) => establecerRegistro({ ...registro, semestresBase: Number(evento.target.value) || null })}>
+            <option value="">Sin indicar</option>
+            <option value="8">8 semestres</option>
+            <option value="9">9 semestres</option>
+          </select>
+        </div>
+      </>}
+    </ModalFormularioCatalogo>
+  );
+}
+
+function DetalleIndividualCohorte({ registros, estudiantes }) {
+  const [limite, establecerLimite] = useState(25);
+  const porFila = new Map(registros.map((registro) => [registro.fila, registro]));
+  return (
+    <details className="cohortes-individual">
+      <summary>Clasificación individual</summary>
+      <ul>{estudiantes.slice(0, limite).map((estudiante) => {
+        const registro = porFila.get(estudiante.fila);
+        const clasificacion = estudiante.episodios.some((episodio) => episodio.periodoReingreso || episodio.matriculadoAlVolverAObservar)
+          ? 'Permanencia / reingreso'
+          : estudiante.tramo === 0 ? 'Cohorte perfecta'
+          : estudiante.tramo > 0 ? `Cohorte buena · gracia +${estudiante.tramo}`
+          : ({ desercion: 'Deserción', en_curso: 'En curso', por_verificar: 'Por verificar' }[estudiante.estado] ?? (estudiante.plazo === 'fuera' ? 'Fuera de plazo' : 'Sin clasificación'));
+        return <li key={estudiante.fila}>{registro?.nombreCompleto || `Fila ${estudiante.fila}`} · {clasificacion}</li>;
+      })}</ul>
+      {limite < estudiantes.length && <button className="button button-outline" type="button"
+        onClick={() => establecerLimite((actual) => actual + 25)}>Mostrar más</button>}
+    </details>
+  );
+}
+
+function ReporteCohortes({ puedeRevisar, carrera }) {
+  const esTI = /^(DEV-)?TI$/i.test(carrera.codigo) || /tecnolog.as de la informaci.n/i.test(carrera.nombre);
+  const [version, establecerVersion] = useState(null);
+  const [editor, establecerEditor] = useState(false);
+  const [errorListado, establecerErrorListado] = useState('');
+  const [intentoListado, establecerIntentoListado] = useState(0);
   const [listado, establecerListado] = useState(null);
   const [padrones, establecerPadrones] = useState({});
   const [revisiones, establecerRevisiones] = useState(() => new Map());
@@ -186,13 +285,52 @@ function ReporteCohortes({ puedeRevisar }) {
     montado.current = true;
     return () => { montado.current = false; };
   }, []);
+  useEffect(() => {
+    const controlador = new AbortController();
+    cargarListadoCohortes(carrera.codigo, { signal: controlador.signal }).then(async (datos) => {
+      if (controlador.signal.aborted) return;
+      establecerVersion(datos.version);
+      if (!datos.nombre) return;
+      const guardado = prepararListado(datos);
+      establecerListado(guardado);
+      establecerCorte(guardado.periodos[0]);
+      if (esTI) {
+        try {
+          const revisiones = await consultarRevisionesCohortes(datos.registros);
+          if (!controlador.signal.aborted) establecerRevisiones(revisiones);
+        } catch {
+          if (!controlador.signal.aborted) establecerErrorRevisiones(true);
+        }
+      }
+    }).catch((error) => { if (!controlador.signal.aborted) establecerErrorListado(error.status === 503 && error.details?.length ? error.details.join(' ') : error.message); });
+    return () => controlador.abort();
+  }, [carrera.codigo, esTI, intentoListado]);
+
+  async function guardarFila(registro) {
+    establecerGuardandoRevision(true);
+    const incidencias = (registro.incidencias ?? []).filter((valor) =>
+      !['periodo_ingreso_invalido', 'periodo_graduacion_invalido', 'graduacion_anterior_al_ingreso', 'observacion_invalida'].includes(valor));
+    const registros = listado.registros.map((fila) => fila.fila === registro.fila ? { ...registro, incidencias } : fila);
+    try {
+      const datos = await guardarListadoCohortes(carrera.codigo, { nombre: listado.nombre, registros, version });
+      if (!montado.current) return;
+      establecerListado(prepararListado(datos));
+      establecerVersion(datos.version);
+      establecerEditor(false);
+    } catch (error) {
+      if (montado.current) void DialogoGenares.fire({ icon: 'error', title: 'No se pudo guardar la fila', text: error.message });
+    } finally {
+      if (montado.current) establecerGuardandoRevision(false);
+    }
+  }
+
   const padron = padrones[periodoCorte];
   const resultado = useMemo(
     () => listado ? calcularCohortes(listado.registros, {
-      periodoCorte, fuenteExcel: true, matriculadosAlCorte: padron?.cedulas,
+      periodoCorte, fuenteExcel: true, reglasSecretaria: true, baseFija: esTI ? 8 : undefined, matriculadosAlCorte: padron?.cedulas,
       revisiones: resolverFilasRevisadas(listado.registros, revisiones),
     }) : null,
-    [listado, periodoCorte, padron, revisiones],
+    [listado, periodoCorte, padron, revisiones, esTI],
   );
   const filas = useMemo(() => resultado ? agruparReporteCohortes(resultado, ingreso, tipo) : [], [resultado, ingreso, tipo]);
 
@@ -203,29 +341,26 @@ function ReporteCohortes({ puedeRevisar }) {
     establecerCargando(true);
     try {
       const { importarCohortesExcel } = await import('../../infrastructure/repositories/importarCohortesExcel');
-      const { registros } = await importarCohortesExcel(archivo);
+      const { registros } = await importarCohortesExcel(archivo, carrera);
       if (!montado.current) return;
       let guardadas;
       try {
-        guardadas = await consultarRevisionesCohortes(registros);
+        guardadas = esTI ? await consultarRevisionesCohortes(registros) : new Map();
       } catch {
         guardadas = null;
       }
       if (!montado.current) return;
-      const periodos = [...new Set([CORTE_SEGUIMIENTO, ...registros.flatMap(
-        ({ periodoIngreso, periodoGraduacion, ultimoPeriodoObservado, matriculasAlCorte }) =>
-          [periodoIngreso, periodoGraduacion, ultimoPeriodoObservado, ...Object.keys(matriculasAlCorte ?? {})],
-      ).filter(Boolean)])].sort().reverse();
-      establecerListado({
-        nombre: archivo.name,
-        registros: registros.map(({ original, ...registro }) => ({ ...registro, tipoOriginal: original.tipo })),
-        periodos,
-      });
+      const filasImportadas = registros.map(({ original, ...registro }) => ({ ...registro, tipoOriginal: original.tipo }));
+      const datos = await guardarListadoCohortes(carrera.codigo, { nombre: archivo.name, registros: filasImportadas, version });
+      if (!montado.current) return;
+      const guardado = prepararListado(datos);
+      establecerListado(guardado);
+      establecerVersion(datos.version);
       establecerPadrones({});
       establecerRevisiones(guardadas ?? new Map());
       establecerUltimaRevision(null);
       establecerErrorRevisiones(!guardadas);
-      establecerCorte(CORTE_SEGUIMIENTO);
+      establecerCorte(guardado.periodos[0]);
       establecerIngreso('todos');
       establecerTipo('todos');
       void DialogoGenares.fire(guardadas ? {
@@ -254,18 +389,25 @@ function ReporteCohortes({ puedeRevisar }) {
       const listados = await Promise.all(archivos.map((archivo) => importarMatriculadosCorteExcel(archivo, corte)));
       const cedulas = new Set(listados.flatMap((listado) => [...listado]));
       if (!listado.registros.some(({ cedula }) => cedulas.has(cedula))) {
-        throw new Error('El listado no contiene cédulas que coincidan con el Excel de TI.');
+        throw new Error('El listado no contiene cédulas que coincidan con el Excel de la carrera seleccionada.');
       }
       if (!montado.current) return;
       const { isConfirmed } = await DialogoGenares.fire({
         icon: 'question',
         title: '¿El listado de matrícula está completo?',
-        text: `Confirma que incluye a todos los matriculados de TI en ${corte}, de primero a octavo nivel y egresados matriculados en titulación.`,
+        text: `Confirma que incluye a todos los matriculados de ${carrera.nombre} en ${corte}, de primero a octavo nivel y egresados matriculados en titulación.`,
         showCancelButton: true,
         confirmButtonText: 'Sí, está completo',
         cancelButtonText: 'Cancelar',
       });
       if (!isConfirmed || !montado.current) return;
+      const registros = listado.registros.map((registro) => ({
+        ...registro, matriculasAlCorte: { ...registro.matriculasAlCorte, [corte]: cedulas.has(registro.cedula) },
+      }));
+      const datos = await guardarListadoCohortes(carrera.codigo, { nombre: listado.nombre, registros, version });
+      if (!montado.current) return;
+      establecerListado(prepararListado(datos));
+      establecerVersion(datos.version);
       establecerPadrones((previos) => ({
         ...previos, [corte]: { nombre: archivos.map(({ name }) => name).join(' + '), cedulas },
       }));
@@ -315,12 +457,15 @@ function ReporteCohortes({ puedeRevisar }) {
 
   return <>
     <section className="seguimiento-api-section" aria-labelledby="cohortes-archivo">
-      <h2 id="cohortes-archivo">Excel de matriculados de TI</h2>
-      <button type="button" className="button button-primary" disabled={cargando || cargandoPadron || guardandoRevision} onClick={() => selectorArchivo.current?.click()}>
+      <h2 id="cohortes-archivo">Excel de matriculados · {carrera.nombre}</h2>
+      <button type="button" className="button button-primary" disabled={!puedeRevisar || version === null || cargando || cargandoPadron || guardandoRevision} onClick={() => selectorArchivo.current?.click()}>
         {listado ? 'Cambiar Excel' : 'Seleccionar archivo .xlsx'}
       </button>
       <input ref={selectorArchivo} id="cohortes-excel" type="file" accept=".xlsx" hidden disabled={cargando} onChange={cargarArchivo} />
-      <p role="status">{cargando ? 'Leyendo Excel…' : listado ? `${listado.nombre} · ${formatearNumero.format(listado.registros.length)} filas` : 'El archivo se procesa en este navegador.'}</p>
+      <p role="status">{cargando ? 'Leyendo Excel…' : listado ? `${listado.nombre} · ${formatearNumero.format(listado.registros.length)} filas` : version === null && !errorListado ? 'Consultando el listado guardado' : 'Sin Excel guardado para esta carrera.'}</p>
+      {errorListado && <p role="alert">{errorListado} <button className="button button-outline" type="button"
+        onClick={() => { establecerErrorListado(''); establecerIntentoListado((actual) => actual + 1); }}>Reintentar</button></p>}
+      {listado && puedeRevisar && <button className="button button-outline" type="button" disabled={cargando || cargandoPadron || guardandoRevision} onClick={() => establecerEditor(true)}>Editar registro</button>}
     </section>
     {resultado && <section className="seguimiento-api-section cohortes-resultados" aria-labelledby="cohortes-resultados">
       <div className="cohortes-encabezado">
@@ -346,17 +491,17 @@ function ReporteCohortes({ puedeRevisar }) {
         </div>
       </div>
       <div className="cohortes-padron">
-        <button type="button" className="button button-outline" disabled={cargando || cargandoPadron} onClick={() => selectorPadron.current?.click()}>
+        <button type="button" className="button button-outline" disabled={!puedeRevisar || cargando || cargandoPadron || guardandoRevision} onClick={() => selectorPadron.current?.click()}>
           {padron ? 'Cambiar matriculados del período de corte' : 'Subir matriculados del período de corte'}
         </button>
         <input ref={selectorPadron} type="file" accept=".xlsx" multiple hidden disabled={cargando || cargandoPadron} onChange={cargarPadron} />
         <p role="status">{cargandoPadron ? 'Leyendo listado…' : padron
           ? `${padron.nombre} · ${formatearNumero.format(padron.cedulas.size)} matriculados en ${periodoCorte}`
-          : `Selecciona los listados de TI de ${periodoCorte}. Si titulación viene en otro archivo, selecciónalo junto con el de niveles.`}</p>
+          : `Selecciona los listados de ${carrera.nombre} de ${periodoCorte}. Si titulación viene en otro archivo, selecciónalo junto con el de niveles.`}</p>
       </div>
       <ResumenCohortes filas={filas} seleccionarIngreso={ingreso === 'todos' ? establecerIngreso : undefined} />
       <AlertaInstitucional titulo="Criterios del reporte">
-        La tasa aparece al completar la duración base de la malla y se actualiza durante los 3 semestres de gracia. Sin pensum informado, se aplican 9 semestres desde 2018-1 hasta 2021-2 y 8 desde 2022-1. Los estados de matrícula sin evidencia quedan por verificar.
+        La tasa por promoción divide los graduados de cada tramo entre los ingresos regulares. {esTI ? 'En TI el plazo normal es de 8 semestres.' : 'Cuando falta la malla, el tramo exacto se deja por verificar.'} Los tramos de +1, +2 y +3 se suman a la cohorte buena.
       </AlertaInstitucional>
       <h3 id="cohortes-detalle" className="cohortes-detalle" tabIndex={-1}>Detalle por período de ingreso</h3>
       <p className="sr-only" role="status">{formatearNumero.format(filas.reduce((total, fila) => total + fila.filas, 0))} registros para los filtros seleccionados</p>
@@ -364,38 +509,45 @@ function ReporteCohortes({ puedeRevisar }) {
       {puedeRevisar && ultimaRevision && (
         <button type="button" className="button button-outline" disabled={guardandoRevision || cargando} onClick={deshacerRevision}>Deshacer última revisión</button>
       )}
-      <TablaCohortes filas={filas} alRevisar={puedeRevisar && !errorRevisiones ? ({ periodoIngreso, filasPendientes }) => {
+      <TablaCohortes filas={filas} alRevisar={esTI && puedeRevisar && !errorRevisiones ? ({ periodoIngreso, filasPendientes }) => {
         const casos = casosPorRevisar(listado.registros, filasPendientes);
         if (casos.length) establecerRevisionAbierta({ periodo: periodoIngreso, casos });
       } : undefined} />
+      {ingreso !== 'todos' && <DetalleIndividualCohorte key={`${ingreso}-${tipo}`} registros={listado.registros}
+        estudiantes={resultado.estudiantes.filter((estudiante) => estudiante.periodoIngreso === ingreso
+          && estudiante.elegibilidad === 'regular' && (tipo === 'todos' || tipo === estudiante.tipoIngreso))} />}
     </section>}
+    {editor && <EditorRegistroCohorte registros={listado.registros} guardando={guardandoRevision} alCerrar={() => establecerEditor(false)} alGuardar={guardarFila} />}
     {revisionAbierta && <RevisionElegibilidad {...revisionAbierta} guardando={guardandoRevision}
       alCerrar={() => establecerRevisionAbierta(null)} alGuardar={aplicarRevision} />}
   </>;
 }
 
 export default function PaginaCohortes() {
+  const [codigo, establecerCodigo] = useState(null);
   const [acceso, establecerAcceso] = useState(null);
   const [intento, establecerIntento] = useState(0);
   useEffect(() => {
     const controlador = new AbortController();
-    cargarCapacidadesCohortes({ signal: controlador.signal }).then(
-      (capacidades) => { if (!controlador.signal.aborted) establecerAcceso(capacidades); },
+    const opciones = { signal: controlador.signal };
+    Promise.all([cargarCapacidadesCohortes(opciones), cargarCarrerasCohortes(opciones)]).then(
+      ([capacidades, carreras]) => { if (!controlador.signal.aborted) establecerAcceso({ ...capacidades, carreras }); },
       (error) => {
         if (!controlador.signal.aborted) establecerAcceso({ error: [401, 403].includes(error?.status) ? 'restringido' : 'no-disponible' });
       },
     );
     return () => controlador.abort();
   }, [intento]);
+  const carrera = acceso?.carreras?.find((carrera) => carrera.codigo === codigo) ?? acceso?.carreras?.[0];
   return (
     <div className="seguimiento-api-page">
       <EncabezadoPagina
-        title="Cohortes de TI"
-        description="Graduación, deserción y permanencia de Tecnologías de la Información."
-        breadcrumbs={[{ etiqueta: 'Inicio', to: '/dashboard' }, { etiqueta: 'Seguimiento' }, { etiqueta: 'Cohortes de TI' }]}
+        title="Cohortes"
+        description="Graduación, deserción y permanencia por carrera."
+        breadcrumbs={[{ etiqueta: 'Inicio', to: '/dashboard' }, { etiqueta: 'Seguimiento' }, { etiqueta: 'Cohortes' }]}
       />
       {!acceso && <p className="seguimiento-api-status" role="status">Comprobando el acceso al reporte…</p>}
-      {acceso?.error === 'restringido' && <EstadoVacio title="Reporte restringido" description="Se requiere un perfil autorizado para Cohortes de TI." />}
+      {acceso?.error === 'restringido' && <EstadoVacio title="Reporte restringido" description="Se requiere un perfil autorizado para Cohortes." />}
       {acceso?.error === 'no-disponible' && (
         <section className="seguimiento-api-section" aria-label="Acceso al reporte">
           <p role="alert">No se pudo comprobar el acceso al reporte.</p>
@@ -404,7 +556,14 @@ export default function PaginaCohortes() {
           </button>
         </section>
       )}
-      {acceso && !acceso.error && <ReporteCohortes puedeRevisar={acceso.puedeRevisar} />}
+      {carrera && <>
+        <div className="cohortes-filtros" role="group" aria-label="Carreras">
+          {acceso.carreras.map(({ codigo, nombre }) => <button type="button" className={`button ${codigo === carrera.codigo ? 'button-primary' : 'button-outline'}`}
+            key={codigo} aria-pressed={codigo === carrera.codigo} onClick={() => establecerCodigo(codigo)}>{nombre}</button>)}
+        </div>
+        <ReporteCohortes key={carrera.codigo} carrera={carrera} puedeRevisar={acceso.puedeRevisar} />
+      </>}
+      {acceso?.carreras?.length === 0 && <EstadoVacio title="No hay carreras disponibles" />}
     </div>
   );
 }

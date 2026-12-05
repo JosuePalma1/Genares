@@ -47,7 +47,7 @@ export const NAVEGACION = [
         hijos: [
           { to: '/coordinacion', etiqueta: 'Coordinación', icon: University },
           { to: '/secretaria', etiqueta: 'Secretaría', icon: ShieldCheck },
-          { to: '/seguimiento/cohortes', etiqueta: 'Cohortes de TI', icon: Activity,
+          { to: '/seguimiento/cohortes', etiqueta: 'Cohortes', icon: Activity,
             permiso: 'cohortes', exigencia: EXIGENCIA.AUTORIZACION },
           { to: '/seguimiento/finalizacion', etiqueta: 'Finalización del trabajo', icon: Lock },
         ],
@@ -103,7 +103,17 @@ function Opcion({ elemento, rutaActual, alNavegar, subopcion = false }) {
   );
 }
 
-export function Navegacion({ movil = false, alNavegar, permisos, rutaActual = '', identidadLocal = false, rol = null, permisosPersonalizados }) {
+function CreditoGenares({ className }) {
+  return (
+    <p className={className}>
+      <strong>Genares</strong><br />
+      Sistema de calificación de sustentaciones<br />
+      Universidad Laica Eloy Alfaro de Manabí · 2026
+    </p>
+  );
+}
+
+export function Navegacion({ movil = false, alNavegar, permisos, rutaActual = '', rol = null, permisosPersonalizados }) {
   // Usuario de demostración: además de los permisos, solo las opciones de su rol (Paso 2, A.4).
   const grupos = filtrarNavegacionPorRol(filtrarNavegacion(NAVEGACION, permisos), rol, permisosPersonalizados);
   return (
@@ -129,12 +139,7 @@ export function Navegacion({ movil = false, alNavegar, permisos, rutaActual = ''
           })}
         </div>
       ))}
-      {identidadLocal && !movil && (
-        <p className="sidebar-foot aviso-identidad-local" role="note">
-          <strong>Accesos simulados</strong>
-          Identidad local de desarrollo: el menú muestra las capacidades del servidor local, no las de un usuario institucional.
-        </p>
-      )}
+      {movil && <CreditoGenares className="movil-nav-credito" />}
     </nav>
   );
 }
@@ -238,7 +243,8 @@ export function EstructuraAplicacion({ children }) {
             <small>Facultad de Ciencias de la Vida y Tecnologías</small>
           </div>
         </NavLink>
-        <Navegacion permisos={permisos} rutaActual={ubicacion.pathname} identidadLocal={identidadLocal} />
+        <Navegacion permisos={permisos} rutaActual={ubicacion.pathname} />
+        <CreditoGenares className="sidebar-foot" />
       </aside>
 
       <header className={`topbar app-topbar ${cabeceraOculta ? 'cabecera-oculta' : ''}`} onFocusCapture={() => ocultarCabecera(false)}>
@@ -259,19 +265,13 @@ export function EstructuraAplicacion({ children }) {
             <PanelLeft size={20} aria-hidden="true" />
           </button>
           <div className="topbar-institution">
-            <span className="topbar-eyebrow">Portal académico</span>
+            <span className="topbar-eyebrow">Calificación de sustentaciones</span>
             <span className="topbar-title">Facultad de Ciencias de la Vida y Tecnologías</span>
           </div>
         </div>
 
         <div className="topbar-actions">
           <IndicadorBorradores aviso={avisoBorradores} />
-          {/* Fuera de .user-box: los estilos compartidos ocultan esa caja en pantallas de 360 px. */}
-          {identidadLocal && (
-            <span className="demo-mode-chip" title="Identidad local de desarrollo: los permisos no corresponden a un usuario institucional">
-              Accesos simulados
-            </span>
-          )}
           <div className="user-box" role="group" aria-label="Sesión activa">
             <div className="user-meta">
               <strong>{identidadLocal ? 'Identidad local' : 'Sesión activa'}</strong>

@@ -306,6 +306,45 @@ SELECT
   ) pagina), '{}'::uuid[]) AS ids
 `;
 
+export const CONSULTA_PAGINA_SECRETARIA = `
+WITH candidatos AS (
+  SELECT a.id, t.titulo, p.id AS proceso, p.id_version_rubrica AS version, estado_calculado.estudiantes
+  ${FILTROS_PAGINA_TRABAJOS}
+), ordenados AS (
+  SELECT candidato.id, candidato.titulo, agenda.proxima, cierre.ultimo,
+    CASE WHEN cierre.completo THEN 0 WHEN agenda.proxima IS NOT NULL THEN 1 ELSE 2 END AS prioridad
+  FROM candidatos candidato
+  CROSS JOIN LATERAL (
+    SELECT min(ps.fecha_programada + ps.hora_programada) FILTER (
+      WHERE ps.estado = 'PROGRAMADA'
+        AND ps.fecha_programada + ps.hora_programada >= CURRENT_TIMESTAMP AT TIME ZONE 'America/Guayaquil'
+    ) AS proxima, count(*) > 0 AS registrada
+    FROM s4.programaciones_sustentacion ps
+    WHERE ps.id_proceso_evaluacion = candidato.proceso AND ps.estado_registro = 1
+  ) agenda
+  CROSS JOIN LATERAL (
+    SELECT count(*) > 0 AS completo, max(ev.cerrada_en) AS ultimo
+    FROM jsonb_array_elements(candidato.estudiantes) estudiante
+    LEFT JOIN s4.evaluaciones ev ON ev.id_proceso_evaluacion = candidato.proceso
+      AND ev.id_version_rubrica = candidato.version AND ev.estado_registro = 1
+      AND ev.estado = 'CERRADA' AND ev.calificacion_total IS NOT NULL
+      AND (ev.id_estudiante IS NULL OR ev.id_estudiante = (estudiante->>'idEstudiante')::uuid)
+    WHERE estudiante->>'estado' IN ('EVALUACION_COMPLETADA', 'FINALIZADO')
+  ) cierre
+  WHERE ($12::text <> 'resultados' OR cierre.completo)
+    AND ($12::text <> 'programaciones' OR agenda.registrada)
+), pagina AS (
+  SELECT *, row_number() OVER (ORDER BY
+    CASE WHEN $12::text <> 'programaciones' THEN prioridad END,
+    CASE WHEN $12::text <> 'programaciones' THEN ultimo END DESC NULLS LAST,
+    proxima ASC NULLS LAST, titulo, id
+  ) AS posicion
+  FROM ordenados ORDER BY posicion LIMIT $5 OFFSET $6
+)
+SELECT (SELECT count(*)::integer FROM ordenados) AS total,
+  COALESCE((SELECT array_agg(id ORDER BY posicion) FROM pagina), '{}'::uuid[]) AS ids
+`;
+
 export const CONSULTA_PAGINA_MIS_EVALUACIONES = `
 WITH candidatos AS (
   SELECT a.id, t.titulo, a.estudiante_id, a.grupo_id, p.id AS proceso, vr.id AS version
@@ -454,10 +493,14 @@ export class TrabajosService {
       const evaluador = alcanceActual().tribunalDe
         ?? (puedeCalificar && hayRestriccionDeAlcance() ? identidadActual()?.sujeto : null);
       parametros.push(filtros.etapaEvaluacion ?? null, filtros.estadoEvaluacion ?? null, evaluador ?? null);
+    } else if (filtros.seguimientoSecretaria) {
+      parametros.push(filtros.seguimientoSecretaria);
     }
+    const consulta = misEvaluaciones ? CONSULTA_PAGINA_MIS_EVALUACIONES
+      : filtros.seguimientoSecretaria ? CONSULTA_PAGINA_SECRETARIA : CONSULTA_PAGINA_TRABAJOS_MER;
     const [[{ total, ids, resumenes }], estados, [catalogos]] = await Promise.all([
       this.dataSource.query<Array<{ total: number; ids: string[]; resumenes?: Record<string, ResumenMisEvaluaciones> }>>(
-        ...conAlcance(misEvaluaciones ? CONSULTA_PAGINA_MIS_EVALUACIONES : CONSULTA_PAGINA_TRABAJOS_MER, parametros),
+        ...conAlcance(consulta, parametros),
       ),
       this.dataSource.query<Array<{ estado: string }>>(...conAlcance(CONSULTA_ESTADOS_TRABAJOS_MER, [periodo])),
       this.dataSource.query<Array<CatalogosTrabajos>>(...conAlcance(CONSULTA_CATALOGOS_TRABAJOS_MER, [periodo])),

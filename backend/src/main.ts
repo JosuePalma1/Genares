@@ -1,3 +1,4 @@
+import type { NestExpressApplication } from '@nestjs/platform-express';
 import { NestFactory } from '@nestjs/core';
 import { DataSource } from 'typeorm';
 import { AppModule } from './app.module';
@@ -5,7 +6,9 @@ import { configurarAplicacionApi } from './common/api/configurar-api';
 import { instalarIdentidadDesarrolloLocal } from './common/api/identidad-desarrollo-local';
 
 async function iniciarAplicacion(): Promise<void> {
-  const aplicacion = await NestFactory.create(AppModule);
+  const aplicacion = await NestFactory.create<NestExpressApplication>(AppModule);
+  const { json } = require('express') as { json: (opciones: { limit: string }) => unknown };
+  aplicacion.use('/api/v1/seguimiento/cohortes/revisiones/listados', json({ limit: '5mb' }));
   aplicacion.enableShutdownHooks();
   configurarAplicacionApi(aplicacion);
   await instalarIdentidadDesarrolloLocal(aplicacion, process.env, async () => {

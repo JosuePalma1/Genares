@@ -34,3 +34,7 @@ export function resolverFilasRevisadas(registros, revisiones) {
   }
   return new Map([...candidatos].filter(([, fila]) => fila !== null));
 }
+
+export const cargarCarrerasCohortes = (opciones) => getJsonApi(`${RUTA}/carreras`, opciones);
+export const cargarListadoCohortes = (codigo, opciones) => getJsonApi(`${RUTA}/listados/${encodeURIComponent(codigo)}`, opciones);
+export const guardarListadoCohortes = (codigo, listado) => putJsonApi(`${RUTA}/listados/${encodeURIComponent(codigo)}`, listado);

@@ -61,11 +61,11 @@ function calcularPlazo(semestres, base) {
   return 'depende_de_malla';
 }
 
-function evaluarCorte(matriculado, observacion, inicio, corte) {
+function evaluarCorte(matriculado, observacion, inicio, corte, contarAusenciasIntermedias = false) {
   if (typeof matriculado !== 'boolean') return null;
   const ultimoValido = observacion !== null && observacion >= inicio && observacion <= corte;
   const brecha = ultimoValido ? corte - observacion : 0;
-  if (brecha >= 3) {
+  if (brecha >= (matriculado && contarAusenciasIntermedias ? 4 : 3)) {
     const episodio = {
       periodoDesercion: matriculado && brecha === 3 ? null : codigoPeriodo(observacion + 3),
       periodoReingreso: null,
@@ -99,15 +99,15 @@ function evaluarFila(registro, corte, cantidadPorCedula, opciones, revision) {
   const graduacionInformada = indicePeriodo(registro.periodoGraduacion);
   const graduacionValida = ingreso !== null && graduacionInformada !== null && graduacionInformada >= ingreso;
   const graduacion = graduacionValida && graduacionInformada <= corte ? graduacionInformada : null;
-  const base = [BASE_MINIMA, BASE_MAXIMA].includes(registro.semestresBase) ? registro.semestresBase
-    : fuenteExcel && !incidencias.includes('pensum_no_reconocido') ? basePorIngreso(ingreso) : null;
+  const base = opciones.baseFija ?? ([BASE_MINIMA, BASE_MAXIMA].includes(registro.semestresBase) ? registro.semestresBase
+    : fuenteExcel && !opciones.reglasSecretaria && !incidencias.includes('pensum_no_reconocido') ? basePorIngreso(ingreso) : null);
   const semestresHastaGraduacion = graduacion === null ? null : graduacion - ingreso + 1;
-  const plazo = calcularPlazo(semestresHastaGraduacion, base);
+  let plazo = calcularPlazo(semestresHastaGraduacion, base);
   const seleccionado = Boolean(revision) && revision.fila === registro.fila;
   const duplicadoConciliado = Boolean(revision) && !seleccionado;
   const identidadConfirmada = seleccionado || (Boolean(registro.cedula)
     && cantidadPorCedula.get(registro.cedula) === 1 && !incidencias.includes('cedula_repetida'));
-  const tipo = seleccionado ? revision.tipoIngreso : registro.tipoIngreso;
+  const tipo = seleccionado ? revision.tipoIngreso : tipoIngresoCohorte(registro, opciones);
   const elegibilidad = duplicadoConciliado ? 'excluido'
     : !identidadConfirmada || ingreso === null ? 'por_verificar'
     : tipo === 'regular' ? 'regular'
@@ -116,6 +116,7 @@ function evaluarFila(registro, corte, cantidadPorCedula, opciones, revision) {
   const codigoCorte = codigoPeriodo(corte);
   const historial = { ...registro.matriculasAlCorte, ...registro.matriculas };
   if (matriculadosAlCorte instanceof Set) historial[codigoCorte] = matriculadosAlCorte.has(registro.cedula);
+  if (opciones.reglasSecretaria && observacion === corte && historial[codigoCorte] === undefined) historial[codigoCorte] = true;
   const matricula = elegibilidad === 'regular'
     ? evaluarMatricula(historial, ingreso, graduacion === null ? corte : graduacion - 1)
     : { estado: 'por_verificar', episodios: [], historialCompleto: false };
@@ -125,10 +126,10 @@ function evaluarFila(registro, corte, cantidadPorCedula, opciones, revision) {
     observacion !== null && observacion <= corte ? observacion : -1,
     ultimaMatriculaAntesDelCorte(historial, ingreso, corte),
   ) : null;
-  const usarIngresoComoReferencia = ultimaMatricula === -1 && observacion === null
+  const usarIngresoComoReferencia = !opciones.reglasSecretaria && ultimaMatricula === -1 && observacion === null
     && !incidencias.includes('observacion_invalida') && historial[codigoCorte] === false;
   const evaluacionCorte = usaCorte
-    ? evaluarCorte(historial[codigoCorte], usarIngresoComoReferencia ? ingreso : ultimaMatricula, ingreso, corte)
+    ? evaluarCorte(historial[codigoCorte], usarIngresoComoReferencia ? ingreso : ultimaMatricula, ingreso, corte, opciones.reglasSecretaria)
     : null;
   const episodios = evaluacionCorte?.episodios ?? matricula.episodios;
   const reingreso = episodios.some((episodio) => episodio.periodoReingreso || episodio.matriculadoAlVolverAObservar);
@@ -141,6 +142,7 @@ function evaluarFila(registro, corte, cantidadPorCedula, opciones, revision) {
 
   let cohorteBuena = 'por_verificar';
   if (elegibilidad === 'excluido') cohorteBuena = 'excluido';
+  if (opciones.reglasSecretaria && reingreso) plazo = 'sin_graduacion';
   if (elegibilidad === 'regular' && !graduacionInconsistente) {
     if (reingreso || plazo === 'fuera') cohorteBuena = 'fuera';
     else if (plazo === 'dentro' && (fuenteExcel || matricula.historialCompleto)) cohorteBuena = 'dentro';
@@ -155,6 +157,7 @@ function evaluarFila(registro, corte, cantidadPorCedula, opciones, revision) {
     ultimoPeriodoObservado: observacion !== null && observacion <= corte ? codigoPeriodo(observacion) : null,
     semestresHastaGraduacion,
     plazo,
+    tramo: cohorteBuena === 'dentro' && (base !== null || semestresHastaGraduacion <= BASE_MINIMA) ? Math.max(0, semestresHastaGraduacion - (base ?? BASE_MINIMA)) : null,
     elegibilidad,
     cohorteBuena,
     ventanaVencida,
@@ -184,7 +187,7 @@ function resumirCohortes(estudiantes, { graduacionesCompletas, fuenteExcel }, si
     const enCurso = regulares.some(({ duracionBaseCumplida }) => !duracionBaseCumplida);
     const graduados = regulares.filter(({ estado }) => estado === 'graduado');
     const plazos = { dentro: 0, depende_de_malla: 0, fuera: 0 };
-    for (const { plazo } of graduados) plazos[plazo] += 1;
+    for (const { plazo } of graduados) if (Object.hasOwn(plazos, plazo)) plazos[plazo] += 1;
     const estados = { graduado: 0, en_curso: 0, desercion: 0, permanencia: 0, por_verificar: 0 };
     for (const { estado } of regulares) estados[estado] += 1;
     const tasaCompleta = graduacionesCompletas && !sinPeriodoIngreso && !elegibilidadPendiente
@@ -196,6 +199,11 @@ function resumirCohortes(estudiantes, { graduacionesCompletas, fuenteExcel }, si
       enCurso, ventanaAbierta, tasa: tasaCompleta || tasaExcel ? graduacionesElegibles / regulares.length : null,
     };
   });
+}
+
+function tipoIngresoCohorte(registro, opciones) {
+  return opciones.reglasSecretaria && !registro.tipoIngreso && !registro.tipoOriginal?.trim()
+    ? 'regular' : registro.tipoIngreso;
 }
 
 export function calcularCohortes(registros, opciones) {
@@ -210,6 +218,22 @@ export function calcularCohortes(registros, opciones) {
     if (cedula && revision && revision.fila === fila && indicePeriodo(periodoIngreso) !== null
       && (revision.tipoIngreso === 'regular' || TIPOS_EXCLUIDOS.has(revision.tipoIngreso))) {
       revisionesValidas.set(cedula, revision);
+    }
+  }
+  if (opciones.reglasSecretaria) {
+    const grupos = new Map();
+    for (const registro of registros) {
+      if (!grupos.has(registro.cedula)) grupos.set(registro.cedula, []);
+      grupos.get(registro.cedula).push(registro);
+    }
+    for (const [cedula, grupo] of grupos) {
+      if (!cedula || revisionesValidas.has(cedula) || grupo.length < 2) continue;
+      const elegibles = grupo.filter((registro) => tipoIngresoCohorte(registro, opciones) === 'regular'
+        && indicePeriodo(registro.periodoIngreso) !== null && indicePeriodo(registro.periodoIngreso) <= corte)
+        .sort((a, b) => b.periodoIngreso.localeCompare(a.periodoIngreso));
+      if (elegibles.length < 2 || elegibles[0].periodoIngreso === elegibles[1].periodoIngreso) continue;
+      const fila = elegibles[0].fila;
+      revisionesValidas.set(cedula, { fila, tipoIngreso: 'regular' });
     }
   }
   const estudiantes = registros.map((registro) =>

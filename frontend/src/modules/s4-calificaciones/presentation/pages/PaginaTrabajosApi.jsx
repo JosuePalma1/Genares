@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import {
-  ArrowRight, BookOpenCheck, CalendarClock, Check, CheckCircle2, ChevronDown, FileClock, FileSearch, GraduationCap,
+  ArrowRight, ArrowUpRight, BookOpenCheck, CalendarClock, Check, CheckCircle2, ChevronDown, FileClock, FileSearch, GraduationCap,
   RefreshCw, UserRound, UsersRound,
 } from 'lucide-react';
 import { AlertaInstitucional, BotonVolver, EncabezadoPagina, EnlaceConsulta, EstadoVacio, InsigniaEstado } from '../components/interfaz';
@@ -18,7 +18,7 @@ import { Paginador } from '../components/Paginador';
 import { ModalFormularioCatalogo } from '../components/ModalFormularioCatalogo';
 import { SelectorPeriodo } from '../components/SelectorPeriodo';
 import { RubricasPdfEstudiante } from '../components/RubricasPdfEstudiante';
-import { BotonPdf } from '../components/BotonPdf';
+import { BotonDocumentoPdf, BotonPdf } from '../components/BotonPdf';
 import { BotonSubirPagina, usarDesplazamientoPagina } from '../components/DesplazamientoPagina';
 import './trabajosApi.css';
 
@@ -590,6 +590,7 @@ export function PaginaDetalleTrabajoApi() {
   const { mostrarSubir, desplazarHasta } = usarDesplazamientoPagina();
   const [estudianteActa, establecerEstudianteActa] = useState(null);
   const [idResultado, establecerIdResultado] = useState(null);
+  const [elegirResultado, establecerElegirResultado] = useState(false);
   const independiente = parametros.get('vista') === 'independiente';
   const volver = <BotonVolver respaldo="/trabajos" cerrarPestana={independiente} />;
   const consultaTrabajo = usarTrabajoApi(idTrabajo);
@@ -625,6 +626,7 @@ export function PaginaDetalleTrabajoApi() {
       : [],
   );
   const resultadoSeleccionado = resultadosPorEstudiante.get(idResultado);
+  const estudiantesConResultado = trabajo.estudiantes.filter(({ id }) => resultadosPorEstudiante.has(id));
   const tutoresActivos = trabajo.tutores.filter(({ finalizadoEn }) => finalizadoEn === null);
   const tutoresAnteriores = trabajo.tutores.filter(({ finalizadoEn }) => finalizadoEn !== null);
 
@@ -774,8 +776,8 @@ export function PaginaDetalleTrabajoApi() {
                       </button>
                     )}
                     <button className="button button-sm button-outline" type="button" aria-haspopup="dialog"
-                      aria-label={`Requisitos del acta de ${nombre(estudiante)}`} onClick={() => establecerEstudianteActa(estudiante)}>
-                      Requisitos del acta
+                      aria-label={`Consultar acta de ${nombre(estudiante)}`} onClick={() => establecerEstudianteActa(estudiante)}>
+                      Consultar acta
                     </button>
                   </div>
                 </div>
@@ -832,7 +834,24 @@ export function PaginaDetalleTrabajoApi() {
 
       {puedeConsultarEvaluaciones && consultaEvaluaciones.estado === 'listo' && (
         <section className="trabajo-detail-card trabajo-etapas-resultados" aria-labelledby="trabajo-api-evaluaciones">
-          <header><div><span className="section-kicker">Consulta desde Evaluaciones</span><h2 id="trabajo-api-evaluaciones">Etapas y resultados</h2></div><BookOpenCheck size={22} aria-hidden="true" /></header>
+          <header>
+            <div><span className="section-kicker">Consulta desde Evaluaciones</span><h2 id="trabajo-api-evaluaciones">Etapas y resultados</h2></div>
+            {estudiantesConResultado.length === 1 && <EnlaceResultadoTrabajo trabajoId={trabajo.id} estudiante={estudiantesConResultado[0]} />}
+            {estudiantesConResultado.length > 1 && (
+              <button className="trabajo-acceso-resultado" type="button" aria-haspopup="dialog"
+                aria-label="Elegir estudiante para abrir resultados" title="Abrir resultados"
+                onClick={() => establecerElegirResultado(true)}><ArrowUpRight size={18} aria-hidden="true" /></button>
+            )}
+          </header>
+          {elegirResultado && (
+            <ModalFormularioCatalogo abierto titulo="Resultados por estudiante" etiquetaSeccion="" alCerrar={() => establecerElegirResultado(false)}>
+              <ul>
+                {estudiantesConResultado.map((estudiante) => (
+                  <li key={estudiante.id}>{nombre(estudiante)} <EnlaceResultadoTrabajo trabajoId={trabajo.id} estudiante={estudiante} /></li>
+                ))}
+              </ul>
+            </ModalFormularioCatalogo>
+          )}
           <p className="trabajo-api-description">Los estados, pendientes y calificaciones corresponden a las evaluaciones registradas.</p>
           {(consultaEvaluaciones.consolidacion.estudiantes[0]?.etapas ?? []).map((etapa) => (
             <div className="trabajo-api-stage" key={etapa.id}><strong>{etapa.orden}. {nombreEtapaResultado(etapa)}</strong><span>{estadoAcademicoLegible(etapa.estado)}</span></div>
@@ -896,12 +915,23 @@ function nombreEtapaResultado(etapa) {
   return etapa.nombre;
 }
 
+function EnlaceResultadoTrabajo({ trabajoId, estudiante }) {
+  return (
+    <EnlaceConsulta className="trabajo-acceso-resultado"
+      to={`/resultados/${trabajoId}/${estudiante.id}`}
+      aria-label={`Abrir resultados de ${nombre(estudiante)} en otra pestaña`} title="Abrir resultados">
+      <ArrowUpRight size={18} aria-hidden="true" />
+    </EnlaceConsulta>
+  );
+}
+
 function ModalResultadoTrabajo({ trabajo, resultado, alCerrar }) {
   const notaFinal = resultado.resultadoFinal;
   const miembros = new Map(trabajo.miembrosTribunal.map((miembro) => [miembro.idMiembroTribunal, nombre(miembro)]));
   return (
     <ModalFormularioCatalogo abierto titulo="Resultado individual" descripcion={nombre(resultado.estudiante)} etiquetaSeccion=""
       className="trabajo-resultado-modal" alCerrar={alCerrar}
+      accionCabecera={<EnlaceResultadoTrabajo trabajoId={trabajo.id} estudiante={resultado.estudiante} />}
       acciones={<button className="button button-outline" type="button" onClick={alCerrar}>Cerrar</button>}>
       <div className="trabajo-resultado-resumen">
         <span>Calificación final de consulta</span>
@@ -947,9 +977,10 @@ function ModalRequisitosActa({ trabajoId, estudiante, alCerrar }) {
   useEffect(() => {
     const controlador = new AbortController();
     consultarDocumentos(`/trabajos/${encodeURIComponent(trabajoId)}`, controlador.signal).then((contexto) => {
-      const pendientes = contexto?.actas?.find(({ estudianteId }) => estudianteId === estudiante.id)?.pendientes;
+      const acta = contexto?.actas?.find(({ estudianteId }) => estudianteId === estudiante.id);
+      const pendientes = acta?.pendientes;
       if (!Array.isArray(pendientes) || !pendientes.every((pendiente) => typeof pendiente === 'string')) throw new ErrorRespuestaApi();
-      if (!controlador.signal.aborted) establecerConsulta({ estado: 'listo', pendientes });
+      if (!controlador.signal.aborted) establecerConsulta({ estado: 'listo', pendientes, archivadas: acta.archivadas ?? [] });
     }).catch((error) => {
       if (!controlador.signal.aborted) establecerConsulta({ estado: 'error', error });
     });
@@ -962,7 +993,7 @@ function ModalRequisitosActa({ trabajoId, estudiante, alCerrar }) {
   }
 
   return (
-    <ModalFormularioCatalogo abierto titulo="Requisitos del acta" descripcion={nombre(estudiante)} etiquetaSeccion=""
+    <ModalFormularioCatalogo abierto titulo="Acta del estudiante" descripcion={nombre(estudiante)} etiquetaSeccion=""
       className="trabajo-acta-modal" alCerrar={alCerrar}
       acciones={<button className="button button-outline" type="button" onClick={alCerrar}>Cerrar</button>}>
       {consulta.estado === 'cargando' && <p role="status">Consultando los requisitos del acta…</p>}
@@ -970,12 +1001,20 @@ function ModalRequisitosActa({ trabajoId, estudiante, alCerrar }) {
         {consulta.error?.status === 403 || consulta.error?.status === 401 ? <p>Tu perfil no tiene acceso a esta consulta.</p>
           : <button className="button button-sm button-outline" type="button" onClick={reintentar}>Reintentar</button>}
       </AlertaInstitucional>}
-      {consulta.estado === 'listo' && (consulta.pendientes.length > 0 ? (
+      {consulta.estado === 'listo' && (consulta.archivadas.length > 0 ? (
+        <ul>
+          {consulta.archivadas.map(({ id, numero, revision }) => <li key={id}>
+            <BotonDocumentoPdf ruta={`/actas/${encodeURIComponent(id)}/pdf`}>
+              Abrir acta {numero}{revision > 1 ? ` (revisión ${revision})` : ''}
+            </BotonDocumentoPdf>
+          </li>)}
+        </ul>
+      ) : consulta.pendientes.length > 0 ? (
         <section>
           <h3>Pendientes para generar el documento numerado</h3>
           <ul>{consulta.pendientes.map((pendiente) => <li key={pendiente}>{pendiente}</li>)}</ul>
         </section>
-      ) : <p>Los requisitos del acta están completos.</p>)}
+      ) : <p>Los requisitos están completos. El acta aún no está archivada.</p>)}
     </ModalFormularioCatalogo>
   );
 }

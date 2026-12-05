@@ -46,6 +46,16 @@ Estos casos quedan pendientes de ejecución. Empieza por ME-01 con una bina fict
 | ME-06 · Abrir escrita y oral, abiertas y cerradas | En Chrome, desde **Mis evaluaciones**, abre una escrita y una oral pendientes y repite con una nota cerrada en cada etapa. En las vistas cerradas, prueba **Volver** e **Ir al expediente** y cancela una vez antes de confirmar. | Los cuatro accesos abren una pestaña independiente, sin banner del sistema ni menú. Las evaluaciones abiertas destacan estudiante, evaluador y avance. Las cerradas muestran la nota confirmada en solo lectura y bloquean **Actualizar** y **Guardar borrador**. El diálogo de salida de una nota cerrada muestra **Cancelar** y explica si se cerrará la pestaña o se abrirá el expediente. |
 | ME-07 · Bina con una oral cerrada y otra pendiente | Como docente del tribunal, usa una bina ficticia con la oral habilitada. Confirma la nota de A y deja pendiente la de B. Desde **Mis evaluaciones**, abre la nota de A. Después abre la de B y prueba la comparación en escritorio y el selector de estudiante en pantalla estrecha. Usa **Siguiente indicador pendiente**, confirma una nota distinta para B y consulta **Resultados** de ambos. | **Ver evaluación** de A abre su nota cerrada y **Calificar oral** de B mantiene disponible la edición de B. En la vista comparativa, la nota de A se identifica como confirmada y queda protegida. A ancho estrecho puedes cambiar de estudiante sin perder el avance. Cada nota queda en su estudiante y en el miembro del tribunal que la registró. |
 
+## Aceptación de Coordinación
+
+Validación pendiente en navegador.
+
+| N.º | Prueba | Resultado esperado |
+| --- | --- | --- |
+| 1 | Revisar la tabla con zoom alto y en una pantalla estrecha. Usar un trabajo con título y nombres largos. | El contenido se adapta y permanece legible. El botón **Ver expediente** queda visible y accesible. |
+| 2 | Abrir una bina desde Coordinación. Probar la flecha de **Etapas y resultados** y la del modal **Resultado individual** para ambos estudiantes. | La flecha de la tarjeta permite elegir al estudiante. La flecha del modal abre la consulta del estudiante mostrado. En ambos casos, la consulta correcta abre en otra pestaña. |
+| 3 | Con el perfil real de Coordinación, abrir un expediente con un acta archivada y seleccionar **Consultar acta** en la tarjeta del estudiante. | Si el perfil tiene acceso, el PDF que se abre corresponde al estudiante seleccionado. |
+
 ## Aceptación del reporte de cohortes de TI
 
 Usa **Seguimiento → Cohortes de TI**. Para comparar con los conteos de referencia, selecciona el Excel de TI entregado por Secretaría en una sesión local autorizada. Registra solo totales y estados en la evidencia.

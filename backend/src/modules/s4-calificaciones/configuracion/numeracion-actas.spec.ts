@@ -21,7 +21,7 @@ describe('Consulta de numeración de actas', () => {
       codigoCarrera: 'SOFT', codigoPeriodo: '2026-2', ultimo: 999, tieneContador: true,
       ultimoEmitido: 'SOFT-2026-2-998', consecutivoEmitido: 998,
     }]);
-    const resultado = { ultimoEmitido: 'SOFT-2026-2-998', siguientePrevisto: '1000-2026-2-SOFT', motivoSinPrevision: null };
+    const resultado = { ultimoEmitido: 'SOFT-2026-2-998', siguientePrevisto: '2026-2-SOFT-1000', motivoSinPrevision: null };
     await expect(consultar()).resolves.toEqual(resultado);
     await expect(consultar()).resolves.toEqual(resultado);
     expect(query).toHaveBeenCalledTimes(2);
@@ -35,7 +35,7 @@ describe('Consulta de numeración de actas', () => {
       ultimoEmitido: null, consecutivoEmitido: null,
     }]);
     await expect(consultar()).resolves.toEqual({
-      ultimoEmitido: null, siguientePrevisto: '001-2026-1-TI', motivoSinPrevision: null,
+      ultimoEmitido: null, siguientePrevisto: '2026-1-TI-001', motivoSinPrevision: null,
     });
   });
 

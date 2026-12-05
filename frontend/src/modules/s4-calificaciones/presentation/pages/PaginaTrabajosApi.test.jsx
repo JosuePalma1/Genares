@@ -164,7 +164,7 @@ describe('recorrido API de trabajos', () => {
     expect(encabezado).not.toContain('Consultar tribunal');
     expect(encabezado).not.toContain(`/trabajos/${trabajoId}/tribunal`);
     expect(html).toContain(`/evaluaciones/${trabajoId}/escrita`);
-    expect(html).not.toContain(`/resultados/${trabajoId}/${estudianteId}`);
+    expect(html).toContain(`/resultados/${trabajoId}/${estudianteId}`);
     expect(html).not.toContain(`/documentos?trabajoId=${trabajoId}`);
     expect(html).not.toContain(`/trabajos/${trabajoId}/tribunal`);
     expect(html).toContain('Jurado Uno');
@@ -181,7 +181,7 @@ describe('recorrido API de trabajos', () => {
     expect(estudiantes).toContain('rubricas-pdf-encabezado');
     expect(identificacion).toContain('Tutores registrados');
     expect(identificacion).toContain('No hay tutor registrado.');
-    expect(estudiantes).toContain('Requisitos del acta');
+    expect(estudiantes).toContain('Consultar acta');
     expect(estudiantes).toMatch(/<button[^>]*aria-haspopup="dialog"[^>]*aria-label="Ver resultado de Andrea Vera"[^>]*>Ver resultado<\/button>/);
     const resumen = html.match(/<section[^>]*aria-label="Resumen del expediente"[\s\S]*?<\/section>/)?.[0];
     expect(resumen).toMatch(/<button[^>]*aria-controls="trabajo-api-seccion-estudiantes"[^>]*>[\s\S]*?Estudiantes[\s\S]*?<\/button>/);

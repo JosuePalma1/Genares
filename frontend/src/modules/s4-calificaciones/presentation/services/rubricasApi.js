@@ -1,3 +1,5 @@
+import { API_BASE_URL } from '../../infrastructure/config/rubricas';
+import { cabeceraSesionDemo } from './sesionDemo';
 import { esUuidPostgres } from '../../infrastructure/repositories/uuidPostgres';
 import {
   adaptarCatalogosRubricaApi,
@@ -15,6 +17,16 @@ import {
   mapearRetirarVersionRubricaDto,
 } from '../../infrastructure/repositories/rubricasEscritura';
 import { getJsonApi, postJsonApi, putJsonApi } from './clienteHttp';
+
+export async function obtenerPlantillaRubricaWord() {
+  const respuesta = await fetch(`${API_BASE_URL}/rubricas/plantilla-word`, {
+    credentials: 'omit', headers: cabeceraSesionDemo(),
+  });
+  if (!respuesta.ok || !respuesta.headers.get('content-type')?.includes('wordprocessingml.document')) {
+    throw new Error('No se pudo descargar la plantilla oficial de rúbrica.');
+  }
+  return respuesta.blob();
+}
 
 export function consultarTextosCalificacion({ signal } = {}) {
   return getJsonApi('/rubricas/textos-calificacion', { signal });

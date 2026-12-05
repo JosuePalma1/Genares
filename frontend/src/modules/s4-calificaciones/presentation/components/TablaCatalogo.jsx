@@ -1,5 +1,5 @@
 import { useId, useMemo, useState } from 'react';
-import { ArrowDown, ArrowDownUp, ArrowUp, FolderOpen, Search, X } from 'lucide-react';
+import { FolderOpen, Search, X } from 'lucide-react';
 import { EstadoVacio } from './interfaz';
 import { filtrarCatalogo, ordenarCatalogo } from '../../domain/tablaCatalogo';
 import './maestros.css';
@@ -18,23 +18,11 @@ export function TablaCatalogo({
   const [busqueda, setBusqueda] = useState('');
   const [estado, setEstado] = useState('ACTIVAS');
   const [mensajeVacioCerrado, setMensajeVacioCerrado] = useState(false);
-  const [orden, setOrden] = useState({ clave: 'codigo', direccion: 'asc' });
   const filtrados = useMemo(
     () => filtrarCatalogo(registros, { busqueda, estado }),
     [registros, busqueda, estado],
   );
-  const columnaOrdenada = columnas.find(({ key }) => key === orden.clave);
-  const ordenados = useMemo(
-    () => ordenarCatalogo(filtrados, orden.clave, orden.direccion, columnaOrdenada),
-    [filtrados, orden, columnaOrdenada],
-  );
-
-  function ordenar(clave) {
-    setOrden((actual) => ({
-      clave,
-      direccion: actual.clave === clave && actual.direccion === 'asc' ? 'desc' : 'asc',
-    }));
-  }
+  const ordenados = useMemo(() => ordenarCatalogo(filtrados, 'codigo', 'asc'), [filtrados]);
 
   function contenidoVacio() {
     if (mensajeVacioCerrado) return null;
@@ -97,20 +85,11 @@ export function TablaCatalogo({
           <caption className="visually-hidden">{caption}</caption>
           <thead>
             <tr>
-              {columnas.map((columna) => {
-                const activa = columna.key === orden.clave;
-                const ariaSort = !columna.sortable ? undefined : activa
-                  ? orden.direccion === 'asc' ? 'ascending' : 'descending'
-                  : 'none';
-                return <th key={columna.key} scope="col" aria-sort={ariaSort} className={columna.alineacion === 'derecha' ? 'tabla-catalogo-derecha' : undefined}>
-                  {columna.sortable ? <button className="tabla-catalogo-orden" type="button" onClick={() => ordenar(columna.key)}>
-                    {columna.label}
-                    {activa && orden.direccion === 'asc' ? <ArrowUp size={14} aria-hidden="true" />
-                      : activa ? <ArrowDown size={14} aria-hidden="true" />
-                        : <ArrowDownUp size={14} aria-hidden="true" />}
-                  </button> : columna.label}
-                </th>;
-              })}
+              {columnas.map((columna) => (
+                <th key={columna.key} scope="col" className={columna.alineacion === 'derecha' ? 'tabla-catalogo-derecha' : undefined}>
+                  {columna.label}
+                </th>
+              ))}
             </tr>
           </thead>
           <tbody>

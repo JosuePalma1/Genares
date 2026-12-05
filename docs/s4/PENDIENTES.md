@@ -14,6 +14,24 @@ Para poner el proyecto en marcha, ver [PRIMEROS-PASOS.md](PRIMEROS-PASOS.md). El
 | 3 | Actualizar el MER y los Pasos 1 a 5 | Alinear el MER con el esquema de S4 y sus dependencias en la base compartida. Actualizar el [Paso 1](planificacion-integracion-s4/Paso_1.md) para requisitos y reglas, el [Paso 2](planificacion-integracion-s4/Paso_2.md) para responsabilidades e integración, el [Paso 3](planificacion-integracion-s4/Paso_3.md) para arquitectura y base de datos, el [Paso 4](planificacion-integracion-s4/Paso_4.md) para estructura y componentes, y el [Paso 5](planificacion-integracion-s4/Paso_5.md) para tareas y entregas. En el Paso 5, registrar el orden de las migraciones y los datos iniciales autorizados para producción. |
 | 4 | Validar el despliegue de la base de datos en el servidor institucional | La [instalación y actualización local](base-datos-dev/README.md#instalar-o-actualizar) ya tienen un comando por operación y un historial en PostgreSQL. Se verificaron una instalación nueva y la actualización de una base poblada con el mismo esquema final de S4. El backend arrancó contra la base recién instalada con el rol de aplicación. Falta acordar con los equipos responsables la base, el rol y las migraciones del servidor institucional. |
 
+### Acuerdos de Secretaría del 04/12/2026
+
+Estos acuerdos actualizan las reglas de implementación. Los recuentos históricos de este documento se conservan como evidencia de la versión anterior del reporte.
+
+| N.º | Tarea | Descripción |
+| --- | --- | --- |
+| 1 | Cohortes por carrera | Renombrar el módulo a **Cohortes**. Generar las pestañas desde el catálogo de carreras. Con el catálogo actual se esperan TI y Software. Importar solo la hoja que corresponde a la carrera seleccionada. Excluir la hoja de Ingeniería en Sistemas (PAO 19). |
+| 2 | Importación persistente y edición | Guardar en la base de datos los registros importados por carrera. Permitir editar filas y celdas autorizadas, conservar la trazabilidad y recalcular indicadores con los datos guardados. |
+| 3 | Graduación individual y por promoción | Para TI aplicar 8 semestres base también al histórico. Distinguir hasta el octavo semestre (plazo normal) y los aportes independientes de +1, +2 y +3. Mostrar cantidad y porcentaje por tramo, y el acumulado de cohorte buena por período de ingreso. El denominador es el ingreso regular a primer nivel. Contar tipo de ingreso regular o vacío según el Excel de Secretaría. Excluir cambios de carrera y homologaciones. |
+| 4 | Conciliación y permanencia | Para cédulas repetidas por un nuevo ingreso regular a primer nivel, conservar el último período válido. Contrastar los 44 casos mencionados con la lista depurada. Comparar Observación y matrícula vigente para distinguir deserciones y reingresos. El reingreso clasificado como permanencia queda fuera de los conteos de graduación por cohorte. |
+| 5 | Acta interna de defensa | Usar **PAT-04-F-017** para Trabajo de Integración Curricular de TI. Cada defensa genera dos rúbricas individuales del tribunal y un acta interna. El acta muestra el desglose de ambos miembros, el promedio oral sobre 10 y la nota escrita para el promedio final. Usar la nomenclatura interna indicada por Secretaría. El PAT-01-F-019 queda como referencia histórica de Ingeniería en Sistemas. El acta general de grado se descarga del SGA. |
+| 6 | Integración de nombres | Mantener los campos fuente apellido_1, apellido_2, nombre_1 y nombre_2 separados en la integración o exportación. La interfaz puede presentar el nombre completo. |
+| 7 | Validación con Secretaría y Óscar | Conciliar los porcentajes con el Excel actualizado. En Software 2022-2 se reportaron 93 ingresantes y 6 graduados en 2026-1. Mantener las proyecciones para 2026-2 separadas de las graduaciones confirmadas y conciliar el alcance de los grupos de 14 y 24 mencionados en la grabación. |
+
+**Caso de límite pendiente.** Última matrícula 2024-2 y regreso 2026-1 dejan dos semestres completos intermedios sin matrícula. Confirmar con Secretaría si ese ejemplo se clasifica como reingreso desde deserciones o como retorno tras dos ausencias. Verificar también qué valor concreto de Observación acredita una matrícula vigente y confirmar la duración reglamentaria de Software con su archivo.
+
+**Estado de implementación.** Las pestañas por carrera, el guardado versionado de filas, el editor, los tramos y la descarga del paquete PAT-04-F-017 están implementados en código. Queda aplicar la migración 019 con credenciales PostgreSQL y validar los resultados con el Excel actualizado de cada carrera.
+
 ### Subtareas de cohortes, deserción y permanencia
 
 | N.º | Tarea | Descripción |

@@ -1,0 +1,41 @@
+.carga-global {
+  position: fixed;
+  inset: 0;
+  z-index: 11000;
+  display: grid;
+  place-items: center;
+  background: rgb(248 251 255 / 48%);
+  backdrop-filter: blur(4px);
+  touch-action: none;
+  overscroll-behavior: contain;
+  cursor: wait;
+}
+
+.carga-global-indicador {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.45rem 0.75rem;
+  border: 1px solid var(--color-border-subtle);
+  border-radius: 999px;
+  background: var(--color-surface-raised, #fff);
+  box-shadow: var(--elevation-low);
+  color: var(--color-action-primary);
+  font-weight: 700;
+}
+
+.carga-global-giro {
+  inline-size: 0.85rem;
+  block-size: 0.85rem;
+  border: 2px solid currentColor;
+  border-inline-end-color: transparent;
+  border-radius: 50%;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .carga-global-giro { animation: carga-global-giro 0.75s linear infinite; }
+}
+
+@keyframes carga-global-giro {
+  to { transform: rotate(360deg); }
+}

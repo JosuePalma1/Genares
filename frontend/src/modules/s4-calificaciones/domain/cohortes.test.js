@@ -178,3 +178,19 @@ describe('calcularCohortes', () => {
     expect(estudiantes[1].episodios[0].periodoDesercion).toBe('2026-1');
   });
 });
+
+it('distingue los cuatro tramos, conserva el ingreso regular más reciente y excluye el reingreso confirmado', () => {
+  const registros = [
+    fila(1, { periodoIngreso: '2018-1' }),
+    fila(2, { cedula: '0000000001', periodoIngreso: '2020-1', periodoGraduacion: '2023-2', tipoIngreso: null }),
+    fila(3, { periodoGraduacion: '2024-1' }),
+    fila(4, { periodoGraduacion: '2024-2' }),
+    fila(5, { periodoGraduacion: '2025-1' }),
+    fila(6, { periodoGraduacion: '2025-1', matriculas: {
+      '2020-2': false, '2021-1': false, '2021-2': false, '2022-1': true,
+    } }),
+  ];
+  const resultado = calcularCohortes(registros, { periodoCorte: '2026-1', fuenteExcel: true, reglasSecretaria: true, baseFija: 8 });
+  expect(resultado.estudiantes.map(({ tramo }) => tramo)).toEqual([null, 0, 1, 2, 3, null]);
+  expect(resultado.cohortes.find(({ periodoIngreso }) => periodoIngreso === '2020-1').tasa).toBe(4 / 5);
+});

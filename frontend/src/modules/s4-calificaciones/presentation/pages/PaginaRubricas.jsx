@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowDown, ArrowDownUp, ArrowUp, FileText, History, Plus } from 'lucide-react';
+import { FileText, History, Plus } from 'lucide-react';
 import { AlertaInstitucional, EncabezadoPagina, EstadoVacio } from '../components/interfaz';
 import { ModalVersionesRubrica } from '../components/ModalVersionesRubrica';
 import { BotonPdf } from '../components/BotonPdf';
@@ -10,7 +10,7 @@ import { crearFilasCatalogoRubricas, filtrarRubricasCatalogo, FILTRO_NO_INFORMAD
 import { usarRubricasLectura } from '../hooks/usarRubricasLectura';
 import './rubricasCatalogo.css';
 
-const COLUMNAS_ORDENABLES = [
+const COLUMNAS = [
   { clave: 'nombreRubrica', etiqueta: 'Rúbrica / modalidad' },
   { clave: 'carrera', etiqueta: 'Carrera' },
   { clave: 'periodo', etiqueta: 'Período' },
@@ -34,7 +34,6 @@ export default function PaginaRubricas() {
   const [filtros, setFiltros] = useState({
     busqueda: '', carreraId: 'TODAS', modalidadId: 'TODAS', periodoId: 'TODOS', vigencia: 'TODAS',
   });
-  const [orden, setOrden] = useState({ campo: 'nombreRubrica', direccion: 'asc' });
   const [referenciaHistorial, setReferenciaHistorial] = useState(null);
 
   const puedeAdministrar = esApi
@@ -46,8 +45,8 @@ export default function PaginaRubricas() {
     [filas, filtros],
   );
   const ordenadas = useMemo(
-    () => ordenarRubricasCatalogo(filtradas, orden.campo, orden.direccion),
-    [filtradas, orden],
+    () => ordenarRubricasCatalogo(filtradas, 'nombreRubrica', 'asc'),
+    [filtradas],
   );
   const filasCombinacion = useMemo(
     () => filtrarRubricasCatalogo(filas, { ...filtros, vigencia: 'TODAS' }),
@@ -73,13 +72,6 @@ export default function PaginaRubricas() {
 
   function actualizarFiltro(campo, valor) {
     setFiltros((actuales) => ({ ...actuales, [campo]: valor }));
-  }
-
-  function cambiarOrden(campo) {
-    setOrden((actual) => ({
-      campo,
-      direccion: actual.campo === campo && actual.direccion === 'asc' ? 'desc' : 'asc',
-    }));
   }
 
   function abrirHistorial(fila) {
@@ -195,17 +187,7 @@ export default function PaginaRubricas() {
                 <caption className="visually-hidden">Rúbricas, versiones y vigencias por carrera</caption>
                 <thead>
                   <tr>
-                    {COLUMNAS_ORDENABLES.map(({ clave, etiqueta }) => {
-                      const activa = orden.campo === clave;
-                      return <th key={clave} scope="col" aria-sort={activa ? orden.direccion === 'asc' ? 'ascending' : 'descending' : 'none'}>
-                        <button className="rubricas-orden" type="button" onClick={() => cambiarOrden(clave)}>
-                          {etiqueta}
-                          {activa && orden.direccion === 'asc' ? <ArrowUp size={14} aria-hidden="true" />
-                            : activa ? <ArrowDown size={14} aria-hidden="true" />
-                              : <ArrowDownUp size={14} aria-hidden="true" />}
-                        </button>
-                      </th>;
-                    })}
+                    {COLUMNAS.map(({ clave, etiqueta }) => <th key={clave} scope="col">{etiqueta}</th>)}
                     <th scope="col">Acciones</th>
                   </tr>
                 </thead>
